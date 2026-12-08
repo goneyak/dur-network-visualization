@@ -216,3 +216,25 @@ This project was built to explore how public Korean DUR rule tables can be refra
 ## Evidence traceability
 
 The selected ingredient and connected-pair evidence views expose individual original records, including DUR serial number, source file, physical line, Git blob SHA, rule type, original direction, grade, formulation, reason, and other source fields. The canonical undirected edge is a navigation index, not a statement that every source rule applies to all formulations. The evidence table covers the seven loaded categories (AC, BC, CC, DC, EC, FC, GC); IC is not loaded into the app. See [source audit](docs/07_source_integrity_audit.md).
+
+## Application architecture
+
+The Streamlit entrypoint is intentionally limited to UI orchestration and caching.
+
+| Module | Responsibility |
+| --- | --- |
+| `app.py` | Streamlit entrypoint, interactions, and cache boundaries |
+| `src/dur_loader.py` | Strict CSV ingestion, quarantine and physical provenance |
+| `src/graph_identity.py` | Code-based edge and node identity and graph invariants |
+| `src/evidence.py` | Individual source-rule evidence indexing and projections |
+| `src/pipeline.py` | Source loading, overlays, graph assembly; independent of Streamlit |
+| `src/presentation.py` | Plotly figures, shared filtering and table projections; independent of Streamlit |
+| `src/ui_components.py` | Streamlit presentation helpers |
+
+Run regression and headless integration tests from the repository root:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The refactor retains the validated graph counts and incomplete-data warning. It does not repair the nine quarantined source records or recompute historical notebook outputs.
