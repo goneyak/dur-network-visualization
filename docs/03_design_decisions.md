@@ -1,21 +1,16 @@
-# Design Decisions
+# Design decisions
 
-## Current Decisions
+| Decision | Rationale and boundary |
+| --- | --- |
+| Canonical unordered AC pair keyed by DUR codes | Preserve structural identity independently of names and original rule direction |
+| One node per code; keep observed aliases | Avoid collisions and duplicate-node degree errors |
+| Original source rows in a separate evidence index | Retain direction, formulation, grade, dates, status, conditions and reasons without treating aggregation as a clinical rule |
+| Strict physical-line parsing for this snapshot | Avoid cascading parser loss; only exact known malformed records are quarantined, unexpected structural errors stop loading |
+| Six category overlays (BC, CC, DC, EC, FC, GC) | Source listing indicators, not patient-specific contraindication conclusions |
+| Do not decompose combination codes | Product-level and component-level inference require additional authoritative mapping |
+| IC excluded from AC graph | Excipient applicability differs from ingredient-pair semantics |
+| Literal search and previews | No generated interpretation or automated risk score |
+| Headless pipeline and pinned CI reference environment | Reproducible graph construction, tests and research outputs |
+| Historical processed data unchanged | Compare code sets and retain audit provenance |
 
-- The first graph will use AC as the primary edge source.
-- The first network model will be ingredient-level, not patient-level.
-- Contraindicated pairs will initially be treated as undirected edges.
-- Edge metadata should retain the original contraindication reason text.
-- CC and DC should be modeled as node attributes or overlay layers rather than graph edges.
-- Both Korean and English ingredient names should be preserved during preprocessing.
-
-## Pending Decisions
-
-- How to normalize rows involving combination products.
-- How to merge or preserve multiple reason texts for the same canonical pair.
-- Whether to use ingredient codes, English names, or bilingual labels as the primary node key in the UI.
-- Whether GC should become a second edge type in a later version.
-
-## Decision Rule
-
-When a modeling choice is unclear, prefer the option that preserves source information and can be simplified later without losing traceability.
+For analysis definitions see [revalidated results](08_revalidated_results.md). For source limitations see [source integrity audit](07_source_integrity_audit.md).
