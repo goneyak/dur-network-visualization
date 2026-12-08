@@ -1,7 +1,7 @@
 """Strict reader for the line-framed 20260312 DUR snapshot.
 
-Known malformed record is quarantined only for the byte-identical source
-snapshot. Unexpected errors stop the pipeline. Never guess clinical text.
+Known malformed records are quarantined only for byte-identical source
+snapshots. Unexpected errors stop the pipeline. Never guess clinical text.
 """
 import csv
 import hashlib
@@ -9,8 +9,15 @@ from pathlib import Path
 
 import pandas as pd
 
-KNOWN_AC_BLOB = "aa71725b087d8b6f3bcb6369c3e6d526d1e282f9"
-KNOWN_AC_FILENAME = "OpenData_PotOpenDurIngr_AC20260312.csv"
+# Only independently verified, exact snapshot defects are allowed.
+KNOWN_DEFECTS = {
+    "OpenData_PotOpenDurIngr_AC20260312.csv": (
+        "aa71725b087d8b6f3bcb6369c3e6d526d1e282f9", {428: "1492"}),
+    "OpenData_PotOpenDurIngr_CC20260312.csv": (
+        "11fda0436393cb523964bf039c154f490dd682a7",
+        {260: "2052", 316: "2180", 539: "2999", 557: "2997",
+         567: "3000", 613: "3001", 616: "3006", 706: "2950"}),
+}
 
 
 def git_blob_sha(data):
@@ -21,8 +28,9 @@ def read_snapshot(path):
     """Return (dataframe, quarantined rows); no missing row is silently ignored."""
     path = Path(path)
     data = path.read_bytes()
-    known_snapshot = path.name == KNOWN_AC_FILENAME and git_blob_sha(data) == KNOWN_AC_BLOB
-    lines = data.decode("utf-8-sig").splitlines()
+    known = KNOWN_DEFECTS.get(path.name)
+    allowed = known[1] if known and git_blob_sha(data) == known[0] else {}
+    lines = data.decode("utf-8-sig").split("\n")
     if not lines:
         raise ValueError(f"{path.name}: empty source")
     header = next(csv.reader([lines[0]], strict=True))
@@ -43,9 +51,10 @@ def read_snapshot(path):
             if len(row) != len(header):
                 raise ValueError(f"expected {len(header)} fields, got {len(row)}")
         except (csv.Error, ValueError) as exc:
-            if (known_snapshot and number == 428 and line.startswith("1492,")
-                    and isinstance(exc, csv.Error)):
-                quarantined.append({"file": path.name, "line": number, "serial": "1492",
+            serial = allowed.get(number)
+            if serial and line.startswith(serial + ",") and isinstance(exc, csv.Error):
+                quarantined.append({"file": path.name, "line": number, "serial": serial,
+                                    "candidate_code": line.split(",", 4)[3],
                                     "error": str(exc)})
                 continue
             raise ValueError(f"{path.name}: invalid record at line {number}: {exc}") from exc
