@@ -1,0 +1,39 @@
+name: DUR source audit
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Smoke test Streamlit application with real data
+        run: |
+          python - <<'PY'
+          from streamlit.testing.v1 import AppTest
+          app = AppTest.from_file('app.py').run(timeout=120)
+          assert not app.exception, list(app.exception)
+          assert not app.error, list(app.error)
+          assert any('Incomplete source data: 9 malformed record' in w.value for w in app.warning)
+          assert len(app.metric) >= 4
+          PY
+      - name: Report source defects (diagnostic, not certification)
+        run: |
+          set -o pipefail
+          python src/audit_source.py --report-only --legacy-probe | tee audit.json
+          python -c 'import json; assert json.load(open("audit.json"))["invalid_records"] == 9'
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: dur-source-audit
+          path: audit.json
