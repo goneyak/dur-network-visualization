@@ -238,3 +238,13 @@ python -m unittest discover -s tests -v
 ```
 
 The refactor retains the validated graph counts and incomplete-data warning. It does not repair the nine quarantined source records or recompute historical notebook outputs.
+
+## Revalidated research outputs
+
+The pre-audit processed CSVs and `notebooks/02_analysis_findings.ipynb` are historical artifacts, not current research results. Run:
+
+```bash
+python -m src.revalidate_findings --output-dir analysis_output
+```
+
+The command regenerates edge, node, centrality, community, GC/AC overlap and source evidence tables plus a JSON report containing source fingerprints, package versions, quarantines and historical topology comparison. CI publishes these artifacts on each PR. Use [03_revalidated_findings.ipynb](notebooks/03_revalidated_findings.ipynb) for the six revised analyses. Degree, centrality, source-row frequency and shared GC-class membership describe the dataset; none measures clinical risk or evidence strength. The original CSVs are not overwritten.
