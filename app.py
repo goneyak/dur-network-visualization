@@ -3,11 +3,12 @@ from pathlib import Path
 import networkx as nx
 import plotly.graph_objects as go
 import streamlit as st
-import os
-import re
+from html import escape
 import hashlib
 
 from src.dur_loader import read_snapshot
+from src.evidence import (build_evidence_index, pair_evidence, ingredient_evidence,
+                          evidence_display, flag_label, reason_preview)
 from src.graph_identity import (build_edge_table as aggregate_edges, build_node_table,
                                 validate_graph, drug_choices, ordered_neighbors)
 
@@ -43,102 +44,9 @@ def unique_join(series):
     return " / ".join(values) if values else "-"
 
 
-def bool_to_yes_no(x):
-    return "Yes" if bool(x) else "No"
-
-
-def truncate_text(text, max_len=100):
-    text = clean_text(text)
-    if len(text) <= max_len:
-        return text
-    return text[:max_len] + "..."
-
-
-def unique_join_raw(series):
-    values = []
-    for v in series:
-        if pd.isna(v):
-            continue
-        raw = str(v)
-        if not raw.strip():
-            continue
-        if raw not in values:
-            values.append(raw)
-    return " / ".join(values) if values else "-"
-
-
-def clean_reason_text(text):
-    if pd.isna(text):
-        return "-"
-
-    s = str(text)
-    s = s.replace("\r", " ").replace("\n", " ").replace("\t", " ")
-
-    # Split by common separators, trim leading list marks, and re-join deterministically.
-    parts = re.split(r"\s*(?:\||/|;|,|ㆍ|·)\s*", s)
-    normalized = []
-    for part in parts:
-        part = re.sub(r"^[\s\-_•·]+", "", part)
-        part = re.sub(r"\s+", " ", part).strip()
-        if part and part != "-" and part not in normalized:
-            normalized.append(part)
-
-    return " / ".join(normalized) if normalized else "-"
-
-
-def shorten_reason_deterministic(text, max_len=100):
-    text = clean_text(text)
-    if text == "-":
-        return "-"
-    if len(text) <= max_len:
-        return text
-    return text[:max_len].rstrip() + "..."
-
-
-@st.cache_data(show_spinner=False)
-def summarize_reason_with_llm(reason_clean, max_len=100):
-    fallback = shorten_reason_deterministic(reason_clean, max_len=max_len)
-
-    api_key = os.getenv("OPENAI_API_KEY")
-    if not api_key:
-        try:
-            api_key = st.secrets.get("OPENAI_API_KEY")
-        except Exception:
-            api_key = None
-
-    if not api_key:
-        return fallback
-
-    try:
-        from openai import OpenAI
-
-        client = OpenAI(api_key=api_key)
-        model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-        response = client.responses.create(
-            model=model,
-            input=[
-                {
-                    "role": "system",
-                    "content": "Summarize medical contraindication text into one concise sentence. Keep factual meaning.",
-                },
-                {
-                    "role": "user",
-                    "content": f"Text: {reason_clean}\nMax chars: {max_len}",
-                },
-            ],
-            max_output_tokens=120,
-        )
-
-        out = clean_text(getattr(response, "output_text", ""))
-        return shorten_reason_deterministic(out, max_len=max_len)
-    except Exception:
-        return fallback
-
-
-def get_reason_short(reason_clean, use_llm=False, max_len=100):
-    if use_llm:
-        return summarize_reason_with_llm(reason_clean, max_len=max_len)
-    return shorten_reason_deterministic(reason_clean, max_len=max_len)
+def clean_reason_text(value):
+    # No separator-based rewriting: conditions and exceptions stay intact.
+    return "-" if pd.isna(value) or not str(value).strip() else str(value)
 
 
 def pick_first_existing(df, candidates):
@@ -210,12 +118,12 @@ def add_detail_line(lines, label, value, show_if_dash=False):
     value = clean_text(value)
     if value == "-" and not show_if_dash:
         return
-    lines.append(f"<div style='margin-bottom:4px;'><b>{label}</b>: {value}</div>")
+    lines.append(f"<div style='margin-bottom:4px;'><b>{escape(label)}</b>: {escape(value)}</div>")
 
 
 def add_bool_line(lines, label, value):
     if bool(value):
-        lines.append(f"<div style='margin-bottom:4px;'><b>{label}</b>: Yes</div>")
+        lines.append(f"<div style='margin-bottom:4px;'><b>{escape(label)}</b>: Listed</div>")
 
 
 def render_compact_detail_box(title, lines):
@@ -258,12 +166,12 @@ def render_legend():
             <span style="color:purple;"><b>●</b></span> Elderly
             <span style="color:green;"><b>●</b></span> Age-related
             <span style="color:goldenrod;"><b>●</b></span> Group overlap
-            <span style="color:skyblue;"><b>●</b></span> General<br>
-            <b>Node border</b> = DUR risk flag count &nbsp;
+            <span style="color:skyblue;"><b>●</b></span> No listed color category<br>
+            <b>Node border</b> = number of listed DUR categories &nbsp;
             <span style="color:darkgray;">— 1 flag</span> &nbsp;
             <span style="color:darkorange;">— 2 flags</span> &nbsp;
             <span style="color:crimson;">— 3+ flags</span><br>
-            <b>Edge thickness</b> = source data rows (thicker = more documented relationship)
+            <b>Edge thickness</b> = number of source records (not evidence strength or clinical severity)
         </div>
         """,
         unsafe_allow_html=True
@@ -285,14 +193,14 @@ def render_flag_badges(row):
     if row["is_duration_caution"]:
         badges.append("Duration")
 
-    return ", ".join(badges) if badges else "None"
+    return ", ".join(badges) if badges else "No listing found"
 
 
 # =========================================================
 # Build edge table
 # =========================================================
 def build_edge_table(ac_df):
-    return aggregate_edges(ac_df, clean_reason_text, shorten_reason_deterministic)
+    return aggregate_edges(ac_df, clean_reason_text, reason_preview)
 
 
 # =========================================================
@@ -640,12 +548,12 @@ def draw_ego_network_plotly_by_code(
             f"<b>{label_eng}</b><br>"
             f"Korean: {label_kor}<br>"
             f"Degree: {attr.get('degree', 0)}<br>"
-            f"Pregnancy: {bool_to_yes_no(attr.get('is_preg_contra', False))}<br>"
-            f"Elderly: {bool_to_yes_no(attr.get('is_elderly_caution', False))}<br>"
-            f"Age-related: {bool_to_yes_no(attr.get('is_age_contra', False))}<br>"
-            f"Group overlap: {bool_to_yes_no(attr.get('is_group_overlap', False))}<br>"
-            f"Dose caution: {bool_to_yes_no(attr.get('is_dose_caution', False))}<br>"
-            f"Duration caution: {bool_to_yes_no(attr.get('is_duration_caution', False))}"
+            f"Pregnancy: {flag_label(attr.get('is_preg_contra', False))}<br>"
+            f"Elderly: {flag_label(attr.get('is_elderly_caution', False))}<br>"
+            f"Age-related: {flag_label(attr.get('is_age_contra', False))}<br>"
+            f"Group overlap: {flag_label(attr.get('is_group_overlap', False))}<br>"
+            f"Dose caution: {flag_label(attr.get('is_dose_caution', False))}<br>"
+            f"Duration caution: {flag_label(attr.get('is_duration_caution', False))}"
         )
 
     node_trace = go.Scatter(
@@ -790,10 +698,10 @@ def draw_global_network_plotly(
             f"<b>{label_eng}</b><br>"
             f"Korean: {label_kor}<br>"
             f"Degree: {degree}<br>"
-            f"Pregnancy: {bool_to_yes_no(attr.get('is_preg_contra', False))}<br>"
-            f"Elderly: {bool_to_yes_no(attr.get('is_elderly_caution', False))}<br>"
-            f"Age-related: {bool_to_yes_no(attr.get('is_age_contra', False))}<br>"
-            f"Group overlap: {bool_to_yes_no(attr.get('is_group_overlap', False))}"
+            f"Pregnancy: {flag_label(attr.get('is_preg_contra', False))}<br>"
+            f"Elderly: {flag_label(attr.get('is_elderly_caution', False))}<br>"
+            f"Age-related: {flag_label(attr.get('is_age_contra', False))}<br>"
+            f"Group overlap: {flag_label(attr.get('is_group_overlap', False))}"
         )
 
     node_trace = go.Scatter(
@@ -839,8 +747,7 @@ def get_neighbor_table(
     elderly_only=False,
     age_only=False,
     group_only=False,
-    top_n_neighbors=20,
-    use_llm_reason_short=False
+    top_n_neighbors=20
 ):
     if center_code not in G:
         return pd.DataFrame()
@@ -857,22 +764,18 @@ def get_neighbor_table(
         edge_data = G.get_edge_data(center_code, neighbor)
         reason_raw = edge_data.get("reason_raw", "-")
         reason_clean = edge_data.get("reason_clean", clean_reason_text(reason_raw))
-        reason_short = get_reason_short(
-            reason_clean,
-            use_llm=use_llm_reason_short,
-            max_len=100,
-        )
+        reason_short = reason_preview(reason_raw)
 
         rows.append({
             "Ingredient code": neighbor,
             "Drug (EN)": attr.get("label_eng", neighbor),
             "Drug (KR)": attr.get("label_kor", "-"),
             "Degree": attr.get("degree", 0),
-            "Pregnancy": bool_to_yes_no(attr.get("is_preg_contra", False)),
-            "Elderly": bool_to_yes_no(attr.get("is_elderly_caution", False)),
-            "Age-related": bool_to_yes_no(attr.get("is_age_contra", False)),
-            "Group overlap": bool_to_yes_no(attr.get("is_group_overlap", False)),
-            "Reason": reason_short,
+            "Pregnancy": flag_label(attr.get("is_preg_contra", False)),
+            "Elderly": flag_label(attr.get("is_elderly_caution", False)),
+            "Age-related": flag_label(attr.get("is_age_contra", False)),
+            "Group overlap": flag_label(attr.get("is_group_overlap", False)),
+            "Reason preview (not full rule)": reason_short,
             "Source Rows": edge_data.get("raw_count", "-"),
             "_reason_clean": reason_clean,
             "_reason_raw": reason_raw,
@@ -881,7 +784,7 @@ def get_neighbor_table(
     if len(rows) == 0:
         return pd.DataFrame(columns=[
             "Ingredient code", "Drug (EN)", "Drug (KR)", "Degree", "Pregnancy", "Elderly",
-            "Age-related", "Group overlap", "Reason", "Source Rows", "_reason_clean", "_reason_raw"
+            "Age-related", "Group overlap", "Reason preview (not full rule)", "Source Rows", "_reason_clean", "_reason_raw"
         ])
 
     return pd.DataFrame(rows)
@@ -890,10 +793,10 @@ def get_neighbor_table(
 def get_top_hubs(node_overlay_df, n=20):
     df = node_overlay_df.copy()
 
-    df["Pregnancy"] = df["is_preg_contra"].apply(bool_to_yes_no)
-    df["Elderly"] = df["is_elderly_caution"].apply(bool_to_yes_no)
-    df["Age-related"] = df["is_age_contra"].apply(bool_to_yes_no)
-    df["Group overlap"] = df["is_group_overlap"].apply(bool_to_yes_no)
+    df["Pregnancy"] = df["is_preg_contra"].apply(flag_label)
+    df["Elderly"] = df["is_elderly_caution"].apply(flag_label)
+    df["Age-related"] = df["is_age_contra"].apply(flag_label)
+    df["Group overlap"] = df["is_group_overlap"].apply(flag_label)
 
     return df[[
         "label_eng",
@@ -942,7 +845,8 @@ def load_pipeline(paths, source_fingerprints):
     )
     if node_overlay_df.empty or edge_df.empty:
         raise ValueError("No graph data after preprocessing")
-    return edge_df, node_overlay_df, quarantined
+    evidence_index = build_evidence_index(dict(zip(SOURCE_CATEGORIES, frames, strict=True)))
+    return edge_df, node_overlay_df, quarantined, evidence_index
 
 
 @st.cache_resource
@@ -960,7 +864,7 @@ st.caption("Source snapshot: 2026-03-12. Educational exploration only; not clini
 try:
     paths = source_paths()
     fingerprints = tuple(hashlib.sha256(path.read_bytes()).hexdigest() for path in paths)
-    edge_df, node_overlay_df, quarantined = load_pipeline(tuple(paths), fingerprints)
+    edge_df, node_overlay_df, quarantined, evidence_index = load_pipeline(tuple(paths), fingerprints)
 except (OSError, ValueError, KeyError) as exc:
     st.error(f"Source validation failed. Graph unavailable: {exc}")
     st.stop()
@@ -1001,12 +905,6 @@ top_n_neighbors = st.sidebar.slider(
     step=5
 )
 
-use_llm_reason_short = st.sidebar.checkbox(
-    "Use LLM for short reasons (optional)",
-    value=False,
-    help="If an API key/backend is available, short reasons can use LLM summarization. Otherwise safe deterministic fallback is used.",
-)
-
 selected_row = node_overlay_df[node_overlay_df["code"] == selected_drug_code].iloc[0]
 
 neighbor_df = get_neighbor_table(
@@ -1017,7 +915,6 @@ neighbor_df = get_neighbor_table(
     age_only=age_only,
     group_only=group_only,
     top_n_neighbors=top_n_neighbors,
-    use_llm_reason_short=use_llm_reason_short,
 )
 
 tabs = st.tabs(["Ego Network", "Global Network"])
@@ -1076,6 +973,19 @@ with tab1:
 
         render_compact_detail_box("Additional rules", additional_lines)
 
+    st.markdown("### Source evidence — selected ingredient")
+    st.caption("Node flags indicate source listings only; applicability depends on the original route, formulation, grade and other conditions. IC is not integrated.")
+    ingredient_records = ingredient_evidence(evidence_index, selected_drug_code)
+    if ingredient_records.empty:
+        st.info("No overlay record found in the loaded snapshot; this does not imply safety.")
+    else:
+        with st.expander("Inspect individual ingredient DUR records"):
+            ingredient_table = evidence_display(ingredient_records)
+            st.dataframe(ingredient_table, hide_index=True, use_container_width=True)
+            st.download_button("Download ingredient evidence CSV",
+                               ingredient_table.to_csv(index=False).encode("utf-8-sig"),
+                               file_name=f"dur_{selected_drug_code}_evidence.csv", mime="text/csv")
+
     st.markdown("### Connected Drugs")
     if len(neighbor_df) == 0:
         st.info("No directly connected drugs match the current filter settings.")
@@ -1083,17 +993,20 @@ with tab1:
         display_neighbor_df = neighbor_df.drop(columns=["_reason_clean", "_reason_raw"]).copy()
         st.dataframe(display_neighbor_df, use_container_width=True, hide_index=True)
 
-        with st.expander("Show cleaned contraindication reasons"):
-            clean_reason_df = neighbor_df[["Ingredient code", "Drug (EN)", "Drug (KR)", "_reason_clean"]].rename(
-                columns={"_reason_clean": "Reason (Clean)"}
-            )
-            st.dataframe(clean_reason_df, use_container_width=True, hide_index=True)
-
-        with st.expander("Show raw contraindication reasons (optional)"):
-            raw_reason_df = neighbor_df[["Ingredient code", "Drug (EN)", "Drug (KR)", "_reason_raw"]].rename(
-                columns={"_reason_raw": "Reason (Raw)"}
-            )
-            st.dataframe(raw_reason_df, use_container_width=True, hide_index=True)
+        st.caption("Previews and graph edges are navigation aids, not clinical rules. Review the individual source records, including exceptions and formulation conditions.")
+        neighbor_codes = neighbor_df["Ingredient code"].tolist()
+        pair_code = st.selectbox("Inspect source records for a connected ingredient",
+                                 neighbor_codes, format_func=choices.__getitem__)
+        pair_records = pair_evidence(evidence_index, selected_drug_code, pair_code)
+        if len(pair_records) != G.edges[selected_drug_code, pair_code]["raw_count"]:
+            st.error("Evidence count does not match graph edge; source display withheld.")
+        else:
+            pair_table = evidence_display(pair_records)
+            st.dataframe(pair_table, hide_index=True, use_container_width=True)
+            st.download_button("Download pair evidence CSV",
+                               pair_table.to_csv(index=False).encode("utf-8-sig"),
+                               file_name=f"dur_{selected_drug_code}_{pair_code}_evidence.csv",
+                               mime="text/csv")
 
 with tab2:
     top_left, top_right = st.columns([3, 1])
