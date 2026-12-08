@@ -184,15 +184,18 @@ dur-network-visualization/
 Create and activate a virtual environment:
 
 ```bash
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 ```
 
-Install dependencies:
+Install the reference Linux dependencies (Python 3.12.16, as recorded in `.python-version`):
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt -c constraints-ci.txt
+python -m pip check
 ```
+
+On other platforms the direct requirements are pinned, but the Linux reference constraints may require adaptation.
 
 ## Run the App
 
@@ -206,8 +209,6 @@ Then open the local Streamlit URL shown in the terminal.
 
 - add IC and other remaining DUR categories
 - improve formatting of long contraindication reasons
-- add CSV download for filtered neighbor summaries
-- add keyword filtering for contraindication reasons
 - verify deployed app after code changes
 
 ## Author Notes
@@ -247,7 +248,7 @@ The pre-audit processed CSVs and `notebooks/02_analysis_findings.ipynb` are hist
 python -m src.revalidate_findings --output-dir analysis_output
 ```
 
-The command regenerates edge, node, centrality, community, GC/AC overlap and source evidence tables plus a JSON report containing source fingerprints, package versions, quarantines and historical topology comparison. CI publishes these artifacts on each PR. Use [03_revalidated_findings.ipynb](notebooks/03_revalidated_findings.ipynb) for the six revised analyses. Degree, centrality, source-row frequency and shared GC-class membership describe the dataset; none measures clinical risk or evidence strength. The original CSVs are not overwritten.
+The command regenerates edge, node, centrality, community, GC/AC overlap and source evidence tables plus a JSON report containing source fingerprints, package versions, quarantines and historical topology comparison. CI publishes these artifacts on pull requests and main-branch pushes. Use [03_revalidated_findings.ipynb](notebooks/03_revalidated_findings.ipynb) for the six revised analyses. Degree, centrality, source-row frequency and shared GC-class membership describe the dataset; none measures clinical risk or evidence strength. The original CSVs are not overwritten.
 
 ## Search and comparison
 
@@ -257,3 +258,17 @@ The command regenerates edge, node, centrality, community, GC/AC overlap and sou
 - Export the visible neighbor summary as CSV.
 
 IC (excipient caution) has 19 structurally valid records, but its excipient-to-product mapping and formulation applicability are distinct from AC graph edges. It remains excluded pending separate modeling. The nine malformed AC/CC records remain quarantined. No new clinical inference or risk score is introduced.
+
+## Reproducibility and CI
+
+Reference runtime: CPython 3.12.16, Streamlit 1.68.0, pandas 3.1.2, NetworkX 3.7 and Plotly 7.2.0, selected from successful PR #6 CI run [48042765766](https://github.com/goneyak/dur-network-visualization/actions/runs/48042765766). Direct dependencies are pinned in `requirements.txt`; `constraints-ci.txt` records the observed Linux transitive dependency versions. This is a version-constrained environment, not a hash-verified universal dependency lock.
+
+The workflow runs on PRs, main-branch pushes and manual dispatch. It checks dependency consistency, compilation, unit/integration tests, Streamlit interactions, source integrity and two independent analysis rebuilds under different Python hash seeds. The resulting artifacts include the Git revision, runtime package list and SHA-256 checksums. Artifacts are retained for 30 days; the source and generation code remain in Git.
+
+To verify a downloaded artifact on Linux:
+
+```bash
+sha256sum -c SHA256SUMS
+```
+
+CI verifies the app in its reference environment; it does not deploy or attest the externally hosted Streamlit instance. The nine known malformed records are quarantined, and IC remains out of scope. Passing CI does not establish clinical validity or dataset completeness.
