@@ -15,8 +15,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
-      - run: python -m pip install 'pandas>=2.3.3,<3'
+      - name: Smoke test Streamlit application with real data
+        run: |
+          python - <<'PY'
+          from streamlit.testing.v1 import AppTest
+          app = AppTest.from_file('app.py').run(timeout=120)
+          assert not app.exception, list(app.exception)
+          assert not app.error, list(app.error)
+          assert any('Incomplete source data: 1 malformed record' in w.value for w in app.warning)
+          assert len(app.metric) >= 4
+          PY
       - name: Report source defects (diagnostic, not certification)
         run: python src/audit_source.py --report-only --legacy-probe | tee audit.json
       - name: Upload audit report
