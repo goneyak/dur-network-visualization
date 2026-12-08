@@ -5,6 +5,9 @@ import plotly.graph_objects as go
 import streamlit as st
 import os
 import re
+import hashlib
+
+from src.dur_loader import read_snapshot
 
 
 # =========================================================
@@ -134,23 +137,6 @@ def get_reason_short(reason_clean, use_llm=False, max_len=100):
     if use_llm:
         return summarize_reason_with_llm(reason_clean, max_len=max_len)
     return shorten_reason_deterministic(reason_clean, max_len=max_len)
-
-
-def load_dur_csv(file_path):
-    df = pd.read_csv(
-        file_path,
-        encoding="utf-8-sig",
-        engine="python",
-        on_bad_lines="skip"
-    )
-    df = df.loc[:, ~df.columns.str.contains("^Unnamed")]
-    df.columns = df.columns.str.strip()
-
-    for col in df.columns:
-        if df[col].dtype == "object":
-            df[col] = df[col].apply(clean_text)
-
-    return df
 
 
 def pick_first_existing(df, candidates):
@@ -1102,30 +1088,39 @@ def get_top_hubs(node_overlay_df, n=20):
 # =========================================================
 # Cached pipeline
 # =========================================================
+SOURCE_DIR = Path(__file__).resolve().parent / "data" / "raw"
+SOURCE_CATEGORIES = ("AC", "BC", "CC", "FC", "GC", "DC", "EC")
+
+
+def source_paths():
+    return [SOURCE_DIR / f"OpenData_PotOpenDurIngr_{category}20260312.csv"
+            for category in SOURCE_CATEGORIES]
+
+
 @st.cache_data
-def load_pipeline():
-    base_path = Path("data") / "raw"
-
-    ac_df = load_dur_csv(base_path / "OpenData_PotOpenDurIngr_AC20260312.csv")
-    bc_df = load_dur_csv(base_path / "OpenData_PotOpenDurIngr_BC20260312.csv")
-    cc_df = load_dur_csv(base_path / "OpenData_PotOpenDurIngr_CC20260312.csv")
-    fc_df = load_dur_csv(base_path / "OpenData_PotOpenDurIngr_FC20260312.csv")
-    gc_df = load_dur_csv(base_path / "OpenData_PotOpenDurIngr_GC20260312.csv")
-    dc_df = load_dur_csv(base_path / "OpenData_PotOpenDurIngr_DC20260312.csv")
-    ec_df = load_dur_csv(base_path / "OpenData_PotOpenDurIngr_EC20260312.csv")
-
+def load_pipeline(paths, source_fingerprints):
+    # Fingerprints are cache inputs: changed source bytes invalidate the result.
+    frames, quarantined = [], []
+    for path, fingerprint in zip(paths, source_fingerprints, strict=True):
+        if hashlib.sha256(Path(path).read_bytes()).hexdigest() != fingerprint:
+            raise ValueError(f"{path}: source changed during loading")
+        frame, issues = read_snapshot(path)
+        frames.append(frame)
+        quarantined.extend(issues)
+    ac_df, bc_df, cc_df, fc_df, gc_df, dc_df, ec_df = frames
     edge_df = build_edge_table(ac_df)
     node_df = build_node_table(edge_df)
     node_overlay_df = add_overlays(
         node_df, bc_df, cc_df, fc_df, gc_df, dc_df, ec_df
     )
-
-    return edge_df, node_overlay_df
+    if node_overlay_df.empty or edge_df.empty:
+        raise ValueError("No graph data after preprocessing")
+    return edge_df, node_overlay_df, quarantined
 
 
 @st.cache_resource
-def get_graph(_edge_df, _node_overlay_df):
-    return build_graph(_edge_df, _node_overlay_df)
+def get_graph(edge_df, node_overlay_df):
+    return build_graph(edge_df, node_overlay_df)
 
 
 # =========================================================
@@ -1134,7 +1129,23 @@ def get_graph(_edge_df, _node_overlay_df):
 st.title("DUR Risk Map")
 st.caption("Interactive explorer for public DUR contraindication rules")
 
-edge_df, node_overlay_df = load_pipeline()
+st.caption("Source snapshot: 2026-03-12. Educational exploration only; not clinical decision support.")
+try:
+    paths = source_paths()
+    fingerprints = tuple(hashlib.sha256(path.read_bytes()).hexdigest() for path in paths)
+    edge_df, node_overlay_df, quarantined = load_pipeline(tuple(paths), fingerprints)
+except (OSError, ValueError, KeyError) as exc:
+    st.error(f"Source validation failed. Graph unavailable: {exc}")
+    st.stop()
+
+if quarantined:
+    st.warning(
+        f"Incomplete source data: {len(quarantined)} malformed record(s) excluded. "
+        "Absence of a graph edge or warning does not establish medication safety. "
+        "Consult the authoritative DUR source for clinical decisions."
+    )
+    with st.expander("Source integrity details"):
+        st.dataframe(pd.DataFrame(quarantined), hide_index=True, use_container_width=True)
 G = get_graph(edge_df, node_overlay_df)
 
 # Sidebar
