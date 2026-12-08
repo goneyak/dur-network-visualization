@@ -667,7 +667,7 @@ def draw_ego_network_plotly_by_code(
     fig = go.Figure(data=[*edge_traces, edge_hover_trace, node_trace])
 
     fig.update_layout(
-        title=f"Ego Network: {drug_name_eng}",
+        title=f"Ego Network: {G.nodes[center_code]['label_eng']} [{center_code}]",
         title_x=0.5,
         hovermode="closest",
         margin=dict(l=10, r=10, t=45, b=10),
