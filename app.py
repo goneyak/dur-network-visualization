@@ -6,6 +6,7 @@ import streamlit as st
 
 from src.evidence import pair_evidence, ingredient_evidence, evidence_display
 from src.graph_identity import drug_choices
+from src.search import ingredient_options, reason_matches, compare_pair
 from src.pipeline import source_paths, load_pipeline as run_pipeline, build_graph
 from src.presentation import (draw_ego_network_plotly_by_code, draw_global_network_plotly,
                               get_neighbor_table, get_top_hubs)
@@ -50,12 +51,19 @@ G = get_graph(edge_df, node_overlay_df)
 # Sidebar
 st.sidebar.header("Explore")
 choices = drug_choices(node_overlay_df)
-drug_options = list(choices)
+korean_names = node_overlay_df.set_index("code")["label_kor"].to_dict()
+display_choices = {code: f"{label} · {korean_names[code]}" for code, label in choices.items()}
+query = st.sidebar.text_input("Search ingredient (English / 한국어 / DUR code)")
+drug_options = ingredient_options(node_overlay_df, query)
+if not drug_options:
+    st.sidebar.info("No matching AC graph ingredient. Try another name or code.")
+    st.sidebar.caption("All graph ingredients are shown below until a match is found.")
+    drug_options = ingredient_options(node_overlay_df)
 default_drug = next((code for code in drug_options
                      if choices[code].startswith("Rifampicin [")), drug_options[0])
 selected_drug_code = st.sidebar.selectbox(
     "Drug", drug_options, index=drug_options.index(default_drug),
-    format_func=choices.__getitem__,
+    format_func=display_choices.__getitem__,
 )
 selected_drug = choices[selected_drug_code]
 
@@ -85,8 +93,8 @@ neighbor_df = get_neighbor_table(
     top_n_neighbors=top_n_neighbors,
 )
 
-tabs = st.tabs(["Ego Network", "Global Network"])
-tab1, tab2 = tabs
+tabs = st.tabs(["Ego Network", "Global Network", "Compare ingredients", "Search source reasons"])
+tab1, tab2, tab3, tab4 = tabs
 
 with tab1:
     c1, c2, c3, c4 = st.columns(4)
@@ -162,6 +170,9 @@ with tab1:
     else:
         display_neighbor_df = neighbor_df.drop(columns=["_reason_clean", "_reason_raw"]).copy()
         st.dataframe(display_neighbor_df, use_container_width=True, hide_index=True)
+        st.download_button("Download visible neighbor summary CSV",
+                           display_neighbor_df.to_csv(index=False).encode("utf-8-sig"),
+                           file_name=f"dur_{selected_drug_code}_neighbors.csv", mime="text/csv")
 
         st.caption("Previews and graph edges are navigation aids, not clinical rules. Review the individual source records, including exceptions and formulation conditions.")
         neighbor_codes = neighbor_df["Ingredient code"].tolist()
@@ -208,3 +219,53 @@ with tab2:
 
     st.markdown("### Top Hub Ingredients")
     st.dataframe(get_top_hubs(node_overlay_df, n=20), use_container_width=True, hide_index=True)
+
+with tab3:
+    st.markdown("### Compare two ingredient codes")
+    st.caption("AC graph ingredients only. This checks recorded source listings, not whether co-administration is safe. The snapshot is incomplete and formulation-specific.")
+    all_codes = ingredient_options(node_overlay_df)
+    left = st.selectbox("First ingredient", all_codes, index=all_codes.index(selected_drug_code),
+                        format_func=display_choices.__getitem__, key="compare_left")
+    right_options = [code for code in all_codes if code != left]
+    right = st.selectbox("Second ingredient", right_options, index=0,
+                         format_func=display_choices.__getitem__, key="compare_right")
+    try:
+        comparison = compare_pair(evidence_index, G, left, right)
+    except ValueError as exc:
+        st.error(f"Pair comparison unavailable: {exc}")
+    else:
+        if comparison.empty:
+            st.info("No direct AC listing found in the accepted snapshot records. This does not establish safety or exclude other interaction types.")
+        else:
+            st.write(f"Direct AC listing found: {len(comparison)} source record(s).")
+            comparison_table = evidence_display(comparison)
+            st.dataframe(comparison_table, hide_index=True, use_container_width=True)
+            st.download_button("Download comparison evidence CSV",
+                               comparison_table.to_csv(index=False).encode("utf-8-sig"),
+                               file_name=f"dur_{left}_{right}_comparison.csv", mime="text/csv")
+        st.caption("Additional category records are independent listings, not a joint prescribing assessment.")
+        for code in (left, right):
+            with st.expander(f"Overlay evidence: {display_choices[code]}"):
+                overlay = evidence_display(ingredient_evidence(evidence_index, code))
+                if overlay.empty:
+                    st.info("No overlay listing found in the accepted snapshot records.")
+                else:
+                    st.dataframe(overlay, hide_index=True, use_container_width=True)
+
+with tab4:
+    st.markdown("### Search original DUR reason text")
+    st.caption("Literal substring search, not semantic matching or a clinical screening tool. Searches accepted records in the seven loaded categories; IC and quarantined records are excluded.")
+    category = st.selectbox("DUR category", ["All", "AC", "BC", "CC", "DC", "EC", "FC", "GC"],
+                            key="reason_category")
+    reason_query = st.text_input("Original reason keyword (e.g. 횡문근융해증)", key="reason_query")
+    if reason_query.strip():
+        matches = reason_matches(evidence_index, reason_query, None if category == "All" else category)
+        st.write(f"{len(matches)} matching source record(s).")
+        if matches.empty:
+            st.info("No literal matches found; this does not imply the absence of a clinical concern.")
+        else:
+            results = evidence_display(matches)
+            st.dataframe(results, hide_index=True, use_container_width=True)
+            st.download_button("Download matched source records CSV",
+                               results.to_csv(index=False).encode("utf-8-sig"),
+                               file_name="dur_reason_matches.csv", mime="text/csv")

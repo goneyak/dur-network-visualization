@@ -248,3 +248,12 @@ python -m src.revalidate_findings --output-dir analysis_output
 ```
 
 The command regenerates edge, node, centrality, community, GC/AC overlap and source evidence tables plus a JSON report containing source fingerprints, package versions, quarantines and historical topology comparison. CI publishes these artifacts on each PR. Use [03_revalidated_findings.ipynb](notebooks/03_revalidated_findings.ipynb) for the six revised analyses. Degree, centrality, source-row frequency and shared GC-class membership describe the dataset; none measures clinical risk or evidence strength. The original CSVs are not overwritten.
+
+## Search and comparison
+
+- Search the AC graph by Korean/English ingredient name, recorded aliases, or DUR ingredient code (literal Unicode-normalized matching).
+- Compare two graph ingredients and inspect the exact AC source records plus their separate overlay listings. No recorded direct pair is not evidence of safety.
+- Search original rule reasons across the seven loaded categories, with optional category filter and CSV export.
+- Export the visible neighbor summary as CSV.
+
+IC (excipient caution) has 19 structurally valid records, but its excipient-to-product mapping and formulation applicability are distinct from AC graph edges. It remains excluded pending separate modeling. The nine malformed AC/CC records remain quarantined. No new clinical inference or risk score is introduced.
