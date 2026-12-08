@@ -5,6 +5,7 @@ snapshots. Unexpected errors stop the pipeline. Never guess clinical text.
 """
 import csv
 import hashlib
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -28,8 +29,9 @@ def read_snapshot(path):
     """Return (dataframe, quarantined rows); no missing row is silently ignored."""
     path = Path(path)
     data = path.read_bytes()
+    blob_sha = git_blob_sha(data)
     known = KNOWN_DEFECTS.get(path.name)
-    allowed = known[1] if known and git_blob_sha(data) == known[0] else {}
+    allowed = known[1] if known and blob_sha == known[0] else {}
     lines = data.decode("utf-8-sig").split("\n")
     if not lines:
         raise ValueError(f"{path.name}: empty source")
@@ -42,7 +44,7 @@ def read_snapshot(path):
     if not {"DUR일련번호", "DUR성분코드", "DUR유형", "상태"}.issubset(columns):
         raise ValueError(f"{path.name}: missing required source columns")
 
-    rows, quarantined = [], []
+    rows, quarantined, provenance = [], [], []
     for number, line in enumerate(lines[1:], 2):
         if not line.strip():
             continue
@@ -59,6 +61,7 @@ def read_snapshot(path):
                 continue
             raise ValueError(f"{path.name}: invalid record at line {number}: {exc}") from exc
         rows.append([row[i] for i in keep])
+        provenance.append((number, json.dumps(dict(zip(columns, rows[-1])), ensure_ascii=False)))
 
     frame = pd.DataFrame(rows, columns=columns)
     if frame.empty:
@@ -68,4 +71,8 @@ def read_snapshot(path):
     for column in frame.columns:
         if column != "금기내용":
             frame[column] = frame[column].map(lambda value: value.strip() or "-")
+    frame['_source_file'] = path.name
+    frame['_source_line'] = [item[0] for item in provenance]
+    frame['_source_blob_sha'] = blob_sha
+    frame['_source_fields_json'] = [item[1] for item in provenance]
     return frame, quarantined
