@@ -1,274 +1,144 @@
 # DUR Risk Map
 
-**Live app:** https://dur-network-visualization-uwk4hnvx6ejtpdatrthux7.streamlit.app
+[![DUR source audit](https://github.com/goneyak/dur-network-visualization/actions/workflows/source-audit.yml/badge.svg?branch=main)](https://github.com/goneyak/dur-network-visualization/actions/workflows/source-audit.yml)
 
-An interactive ego-network explorer built from public Korean DUR contraindication data.
+An evidence-traceable network explorer for Korean Drug Utilization Review (DUR) ingredient-level rules. Built with Python, pandas, NetworkX, Plotly and Streamlit.
 
-## Overview
+**Research prototype · 2026-03-12 source snapshot · Not clinical decision support.** An absent edge or listing does not establish medication safety.
 
-DUR Risk Map is a prototype that transforms public ingredient-level DUR (Drug Utilization Review) data into an interactive graph structure.
+[Hosted demo](https://dur-network-visualization-uwk4hnvx6ejtpdatrthux7.streamlit.app) (deployed revision not independently verified) · [Validated findings](docs/08_revalidated_results.md) · [Source audit](docs/07_source_integrity_audit.md)
 
-Instead of reading raw contraindication tables row by row, users can:
+## What it does
 
-- select an ingredient
-- inspect its directly contraindicated neighbors
-- review contraindication reasons
-- identify whether connected drugs are flagged for vulnerable populations such as pregnancy, elderly use, or age-related contraindications
+DUR rules are distributed across multiple CSV files, often with repeated ingredient pairs, combination ingredients and formulation-specific conditions. The project converts accepted AC records into an undirected, code-keyed graph while retaining individual original rules for inspection.
 
-The current prototype focuses on **ingredient-level ego-network exploration** rather than full-network clinical decision support.
+- **Ego and global networks:** inspect connectivity, direct listed neighbors and category overlays.
+- **Ingredient search:** Korean/English names, recorded aliases and DUR codes.
+- **Pair comparison:** inspect accepted original AC records for two selected graph ingredients and their separate overlay records.
+- **Source reason search:** literal keyword lookup in original rule text across the seven loaded categories.
+- **Evidence export:** download individual records with serial number, filename, physical line, source blob SHA and original fields.
 
-## Why this project?
+Graph topology, source-row counts and overlay counts are descriptive, not clinical risk scores or evidence grades. The application does not generate clinical interpretations using an LLM.
 
-Public DUR data is highly valuable, but it is not immediately graph-ready.
+## Verified results
 
-In particular:
+The strict audit identified 4,623 physical records in eight raw CSVs, including nine malformed records. The application uses seven categories and indexes 4,595 accepted records; 19 valid IC records are excluded from the app.
 
-- the raw AC contraindication file is **not** a one-row-per-pair table
-- repeated ingredient pairs appear across multiple rows
-- the same pair may differ by direction pattern, detailed rule record, or update history
-- vulnerable-population information is distributed across separate DUR files
+| Metric | Historical output | Revalidated output |
+| --- | ---: | ---: |
+| Ingredient-code nodes | 386 | **459** |
+| Unique undirected AC edges | 844 | **1,228** |
+| Pregnancy-category listings | 304 | 358 |
+| Elderly-category listings | 43 | 52 |
+| Three population-category listings | 11 | 12 |
+| Louvain communities | 31 | 34 |
+| AC pairs sharing a GC class | 38 | 45 |
+| Dose-category listings | 90 | 103 |
+| Dose-listed ingredients in top 20 by degree | 6 | 6 |
 
-This project addresses that by constructing:
+All 844 historical edge keys and 386 historical node codes occur in the regenerated topology. The current graph adds 384 edges and 73 codes. Historical metrics above are reported in the original analysis, not independently certified as clinical findings.
 
-- a canonical pair-based contraindication edge table
-- a node table with overlay metadata
-- an interactive ego-network view for selected ingredients
+The largest degree in the revalidated graph is Rifampicin (52); Domperidone and SelegilineHydrochloride each have degree 51. The graph has 21 connected components. Its unweighted Louvain partition (seed 42) has 34 communities and modularity about 0.611.
 
-## Current Features
+See the [revalidated findings report](docs/08_revalidated_results.md) for definitions, scope, and reproducibility evidence.
 
-- interactive drug selection
-- ego-network visualization centered on a selected ingredient
-- full-network overview tab
-- node coloring by DUR overlay category
-- node sizing by network degree
-- node border thickness by number of listed DUR categories (1 flag → gray, 2 → orange, 3+ → crimson)
-- edge thickness by source record count (not evidence strength or clinical severity)
-- global network min-degree slider to reduce clutter
-- graph legend explaining node size, color, border, and edge thickness semantics
-- selected drug detail panel including:
-  - pregnancy / elderly / age / therapeutic-group overlays
-  - dose caution
-  - duration caution
-- directly connected contraindicated drug table
-- literal contraindication reason preview and individual source-record evidence tables with CSV export
-- top hub summary table
-- sidebar filters for:
-  - pregnancy contraindication
-  - elderly caution
-  - age-related contraindication
-  - therapeutic group overlap
-  - top N neighbors
+## Architecture
 
-## Screenshots
-
-### Main app view
-![Main app view](docs/screenshots/01_home_rifampicin.png)
-
-### Interactive hover
-![Interactive hover](docs/screenshots/02_interactive_hover.png)
-
-### Neighbor table
-![Neighbor table](docs/screenshots/03_neighbors_table.png)
-
-## Data Sources
-
-The current version uses the following public Korean DUR ingredient-level datasets:
-
-- `OpenData_PotOpenDurIngr_AC20260312.csv` — contraindicated combinations
-- `OpenData_PotOpenDurIngr_BC20260312.csv` — age-related contraindications
-- `OpenData_PotOpenDurIngr_CC20260312.csv` — pregnancy contraindications
-- `OpenData_PotOpenDurIngr_FC20260312.csv` — elderly cautions
-- `OpenData_PotOpenDurIngr_GC20260312.csv` — therapeutic group overlap
-- `OpenData_PotOpenDurIngr_DC20260312.csv` — dose caution
-- `OpenData_PotOpenDurIngr_EC20260312.csv` — duration caution
-
-## Method
-
-### 1. Edge construction
-The raw AC contraindication dataset is transformed into a canonical pair-based edge table.
-
-- ingredient identity is defined by ingredient code
-- display labels use English ingredient names, with Korean fallback when needed
-- A-B and B-A are treated as the same undirected edge
-- repeated raw rows are aggregated at the canonical pair level
-- contraindication reasons are handled in three levels:
-  - `reason_raw`: untouched source text
-  - `reason_clean`: original nonempty text without separator rewriting
-  - `reason_short`: literal truncated preview, not a clinical summary
-- raw row count is preserved as metadata
-
-### 2. Node construction
-A node table is created from all unique source and target ingredients appearing in the edge table.
-
-Each node includes:
-
-- ingredient code
-- English label
-- Korean label
-- degree (number of directly connected contraindicated ingredients)
-
-### 3. Overlay metadata
-Additional DUR datasets are merged into the node table:
-
-- BC → age-related contraindication
-- CC → pregnancy contraindication
-- FC → elderly caution
-- GC → therapeutic group overlap
-- DC → dose caution
-- EC → duration caution
-
-These overlays enrich interpretation of nodes and selected-drug detail panels.
-
-### 4. Graph representation
-A NetworkX graph is built from the edge and node tables.
-
-- nodes store degree and overlay attributes
-- edges store aggregated contraindication reason and raw row count
-
-### 5. App interface
-A Streamlit prototype provides:
-
-- drug selector
-- summary cards
-- interactive Plotly ego-network
-- directly connected contraindicated drug table
-- expandable tables for cleaned reasons, optional raw reasons, and top hubs
-
-## Example Interpretation
-
-A high-degree ingredient such as **Rifampicin** appears as a network hub because it is directly contraindicated with many other ingredients.
-
-This does **not** mean it is the single most clinically dangerous drug overall.  
-Rather, it indicates that under the current public DUR rules, it has many direct contraindication connections in the graph.
-
-## Limitations
-
-- This is a graph exploration tool, not a real-world prescribing decision support system.
-- Degree reflects network connectivity, not absolute clinical risk.
-- The current prototype focuses on ego-network visualization rather than full-network exploration.
-- Nine malformed records (one AC and eight CC) are quarantined from the 2026-03-12 snapshot. Absence of a listing is not evidence of safety.
-- Node overlays are category listings, not patient-level determinations; individual rules retain their formulation, route, grade, dates and other conditions.
-- Source fields and physical row locations are preserved for review; no clinical interpretation is generated by an LLM.
-- IC (첨가제주의, excipient caution) is not yet integrated.
-
-## Project Structure
-
-```text
-dur-network-visualization/
-├── app.py
-├── data/
-│   ├── raw/
-│   │   ├── OpenData_PotOpenDurIngr_AC20260312.csv
-│   │   ├── OpenData_PotOpenDurIngr_BC20260312.csv
-│   │   ├── OpenData_PotOpenDurIngr_CC20260312.csv
-│   │   ├── OpenData_PotOpenDurIngr_DC20260312.csv
-│   │   ├── OpenData_PotOpenDurIngr_EC20260312.csv
-│   │   ├── OpenData_PotOpenDurIngr_FC20260312.csv
-│   │   ├── OpenData_PotOpenDurIngr_GC20260312.csv
-│   │   └── OpenData_PotOpenDurIngr_IC20260312.csv
-│   └── processed/
-├── notebooks/
-├── docs/
-│   ├── 05_dev_log.md
-│   └── screenshots/
-│       ├── 01_home_rifampicin.png
-│       ├── 02_interactive_hover.png
-│       └── 03_neighbors_table.png
-├── requirements.txt
-└── README.md
-
+```mermaid
+flowchart TD
+    A["Raw DUR CSV snapshot"] --> B["Strict loader: validate, fingerprint, preserve fields"]
+    B --> Q["Known malformed records: quarantine + warning"]
+    B --> C["Accepted AC records"]
+    B --> D["Accepted category overlays"]
+    B --> E["Source-record evidence index"]
+    C --> F["Canonical unordered code pairs"]
+    F --> G["One node per ingredient code"]
+    D --> G
+    F --> H["NetworkX graph + invariants"]
+    G --> H
+    H --> I["Plotly figures and summary tables"]
+    E --> J["Evidence lookup and literal search"]
+    I --> K["Streamlit application"]
+    J --> K
+    Q --> K
+    H --> L["Reproducible research analysis"]
+    E --> L
 ```
 
-## Installation
+| Component | Responsibility |
+| --- | --- |
+| `src/dur_loader.py` | Strict physical-record parsing, exact-snapshot quarantine and source provenance |
+| `src/graph_identity.py` | Code-keyed pairs, label aliases, row conservation and graph invariants |
+| `src/evidence.py` | Individual source-rule indexing and projections |
+| `src/pipeline.py` | Headless ingestion, overlays and graph assembly |
+| `src/presentation.py` | Figures, shared filtering and table projections |
+| `src/search.py` | Literal multilingual search and pair evidence comparison |
+| `src/ui_components.py`, `app.py` | Streamlit view helpers, interactions and cache boundaries |
+| `src/revalidate_findings.py` | Regeneration, six descriptive analyses and historical topology comparison |
 
-Create and activate a virtual environment:
+## Data scope
+
+| Category | Meaning | Physical | Accepted | App |
+| --- | --- | ---: | ---: | --- |
+| AC | Co-administration contraindications | 1,742 | 1,741 | Graph edges |
+| BC | Age-specific contraindications | 227 | 227 | Overlay |
+| CC | Pregnancy contraindications | 1,407 | 1,399 | Overlay |
+| DC | Dose caution | 651 | 651 | Overlay |
+| EC | Duration caution | 95 | 95 | Overlay |
+| FC | Elderly caution | 107 | 107 | Overlay |
+| GC | Therapeutic duplication | 375 | 375 | Overlay |
+| IC | Excipient caution | 19 | 19 | Excluded |
+| Total | | 4,623 | 4,614 | 4,595 records |
+
+The bundled files use the `OpenData_PotOpenDurIngr_{category}20260312.csv` naming convention. See [data dictionary](docs/02_data_dictionary.md) and [source audit](docs/07_source_integrity_audit.md). The original publisher URL and redistribution terms have not been independently verified during this audit. A public repository does not itself establish a license for the code or bundled data.
+
+## Quick start
+
+Reference environment: CPython 3.12.16 on Linux; Streamlit 1.68.0, pandas 3.1.2, NetworkX 3.7, Plotly 7.2.0.
 
 ```bash
+git clone https://github.com/goneyak/dur-network-visualization.git
+cd dur-network-visualization
 python3.12 -m venv .venv
 source .venv/bin/activate
-```
-
-Install the reference Linux dependencies (Python 3.12.16, as recorded in `.python-version`):
-
-```bash
 python -m pip install -r requirements.txt -c constraints-ci.txt
 python -m pip check
+python -m streamlit run app.py
 ```
 
-On other platforms the direct requirements are pinned, but the Linux reference constraints may require adaptation.
+Other operating systems may require adapted dependency constraints.
 
-## Run the App
-
-```bash
-streamlit run app.py
-```
-
-Then open the local Streamlit URL shown in the terminal.
-
-## Future Work
-
-- add IC and other remaining DUR categories
-- improve formatting of long contraindication reasons
-- verify deployed app after code changes
-
-## Author Notes
-
-This project was built to explore how public Korean DUR rule tables can be reframed as an interactive graph structure for more intuitive medication safety exploration.
-## Evidence traceability
-
-The selected ingredient and connected-pair evidence views expose individual original records, including DUR serial number, source file, physical line, Git blob SHA, rule type, original direction, grade, formulation, reason, and other source fields. The canonical undirected edge is a navigation index, not a statement that every source rule applies to all formulations. The evidence table covers the seven loaded categories (AC, BC, CC, DC, EC, FC, GC); IC is not loaded into the app. See [source audit](docs/07_source_integrity_audit.md).
-
-## Application architecture
-
-The Streamlit entrypoint is intentionally limited to UI orchestration and caching.
-
-| Module | Responsibility |
-| --- | --- |
-| `app.py` | Streamlit entrypoint, interactions, and cache boundaries |
-| `src/dur_loader.py` | Strict CSV ingestion, quarantine and physical provenance |
-| `src/graph_identity.py` | Code-based edge and node identity and graph invariants |
-| `src/evidence.py` | Individual source-rule evidence indexing and projections |
-| `src/pipeline.py` | Source loading, overlays, graph assembly; independent of Streamlit |
-| `src/presentation.py` | Plotly figures, shared filtering and table projections; independent of Streamlit |
-| `src/ui_components.py` | Streamlit presentation helpers |
-
-Run regression and headless integration tests from the repository root:
+## Reproduce and verify
 
 ```bash
 python -m unittest discover -s tests -v
-```
-
-The refactor retains the validated graph counts and incomplete-data warning. It does not repair the nine quarantined source records or recompute historical notebook outputs.
-
-## Revalidated research outputs
-
-The pre-audit processed CSVs and `notebooks/02_analysis_findings.ipynb` are historical artifacts, not current research results. Run:
-
-```bash
+python src/audit_source.py --report-only --legacy-probe
 python -m src.revalidate_findings --output-dir analysis_output
 ```
 
-The command regenerates edge, node, centrality, community, GC/AC overlap and source evidence tables plus a JSON report containing source fingerprints, package versions, quarantines and historical topology comparison. CI publishes these artifacts on pull requests and main-branch pushes. Use [03_revalidated_findings.ipynb](notebooks/03_revalidated_findings.ipynb) for the six revised analyses. Degree, centrality, source-row frequency and shared GC-class membership describe the dataset; none measures clinical risk or evidence strength. The original CSVs are not overwritten.
+The report-only audit does not certify the source. The default audit without that option intentionally fails on malformed records. The research command produces six CSV tables and a JSON report with source fingerprints, package versions and quarantine details. The [current notebook](notebooks/03_revalidated_findings.ipynb) calls the same research module; Jupyter is optional and is not part of the app requirements.
 
-## Search and comparison
+[CI](.github/workflows/source-audit.yml) runs on pull requests and main pushes, with compilation, dependency checks, regression and app interaction tests, source audits, and independent research builds under two Python hash seeds. Artifacts include Git revision, runtime versions and SHA-256 checksums. The validated reference environment is version-constrained, not a portable hash-verified lock.
 
-- Search the AC graph by Korean/English ingredient name, recorded aliases, or DUR ingredient code (literal Unicode-normalized matching).
-- Compare two graph ingredients and inspect the exact AC source records plus their separate overlay listings. No recorded direct pair is not evidence of safety.
-- Search original rule reasons across the seven loaded categories, with optional category filter and CSV export.
-- Export the visible neighbor summary as CSV.
+Historical processed files remain for comparison only; the former notebooks and obsolete helper scripts are retired, with originals recoverable from Git history. See [historical artifact notice](data/processed/README.md).
 
-IC (excipient caution) has 19 structurally valid records, but its excipient-to-product mapping and formulation applicability are distinct from AC graph edges. It remains excluded pending separate modeling. The nine malformed AC/CC records remain quarantined. No new clinical inference or risk score is introduced.
+## Screenshots (historical prototype)
 
-## Reproducibility and CI
+These images predate the audit and do not represent the current four-tab interface or validated counts.
 
-Reference runtime: CPython 3.12.16, Streamlit 1.68.0, pandas 3.1.2, NetworkX 3.7 and Plotly 7.2.0, selected from successful PR #6 CI run [48042765766](https://github.com/goneyak/dur-network-visualization/actions/runs/48042765766). Direct dependencies are pinned in `requirements.txt`; `constraints-ci.txt` records the observed Linux transitive dependency versions. This is a version-constrained environment, not a hash-verified universal dependency lock.
+![Historical ego-network view](docs/screenshots/01_home_rifampicin.png)
 
-The workflow runs on PRs, main-branch pushes and manual dispatch. It checks dependency consistency, compilation, unit/integration tests, Streamlit interactions, source integrity and two independent analysis rebuilds under different Python hash seeds. The resulting artifacts include the Git revision, runtime package list and SHA-256 checksums. Artifacts are retained for 30 days; the source and generation code remain in Git.
+[Historical hover view](docs/screenshots/02_interactive_hover.png) · [Historical neighbor table](docs/screenshots/03_neighbors_table.png)
 
-To verify a downloaded artifact on Linux:
+## Limitations and next steps
 
-```bash
-sha256sum -c SHA256SUMS
-```
+- Nine malformed records (one AC, eight CC) are quarantined, not repaired. Obtain authoritative records before clinical interpretation.
+- IC is audited but not integrated; excipient-to-product and formulation applicability need a separate model.
+- Ingredient-code graph relationships do not evaluate patient characteristics, formulation, dose, route, timing, or the clinical applicability of a rule.
+- The dataset is a fixed snapshot, not a current prescribing database. No clinical validation, safety prediction, or risk-scoring claim is made.
+- External deployment revision, publisher provenance and redistribution rights remain unverified. CI proves reference-environment execution, not deployment or clinical readiness.
+- Fresh screenshots and measured rendering-performance improvements are optional future work.
 
-CI verifies the app in its reference environment; it does not deploy or attest the externally hosted Streamlit instance. The nine known malformed records are quarantined, and IC remains out of scope. Passing CI does not establish clinical validity or dataset completeness.
+## Project history
+
+[Design decisions](docs/03_design_decisions.md) · [Historical completion summary](docs/06_project_complete.md) · [Audit and engineering change log](docs/09_audit_summary.md)
