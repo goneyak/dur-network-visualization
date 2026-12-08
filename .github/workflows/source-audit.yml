@@ -24,11 +24,14 @@ jobs:
           app = AppTest.from_file('app.py').run(timeout=120)
           assert not app.exception, list(app.exception)
           assert not app.error, list(app.error)
-          assert any('Incomplete source data: 1 malformed record' in w.value for w in app.warning)
+          assert any('Incomplete source data: 9 malformed record' in w.value for w in app.warning)
           assert len(app.metric) >= 4
           PY
       - name: Report source defects (diagnostic, not certification)
-        run: python src/audit_source.py --report-only --legacy-probe | tee audit.json
+        run: |
+          set -o pipefail
+          python src/audit_source.py --report-only --legacy-probe | tee audit.json
+          python -c 'import json; assert json.load(open("audit.json"))["invalid_records"] == 9'
       - name: Upload audit report
         uses: actions/upload-artifact@v4
         with:
