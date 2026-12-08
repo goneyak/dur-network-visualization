@@ -26,6 +26,11 @@ jobs:
           assert not app.error, list(app.error)
           assert any('Incomplete source data: 9 malformed record' in w.value for w in app.warning)
           assert len(app.metric) >= 4
+          assert len(app.tabs) == 4
+          app.text_input(key="reason_query").input("횡문근융해증").run(timeout=120)
+          assert not app.exception, list(app.exception)
+          assert not app.error, list(app.error)
+          assert any("matching source record(s)" in item.value for item in app.markdown)
           PY
       - name: Report source defects (diagnostic, not certification)
         run: |
