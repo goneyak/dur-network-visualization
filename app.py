@@ -8,6 +8,8 @@ import re
 import hashlib
 
 from src.dur_loader import read_snapshot
+from src.graph_identity import (build_edge_table as aggregate_edges, build_node_table,
+                                validate_graph, drug_choices, ordered_neighbors)
 
 
 # =========================================================
@@ -289,156 +291,8 @@ def render_flag_badges(row):
 # =========================================================
 # Build edge table
 # =========================================================
-def make_canonical_pair(row):
-    source_code = clean_text(row["DUR성분코드"])
-    source_label_eng = choose_label(row["DUR성분명영문"], row["DUR성분명"])
-    source_label_kor = clean_text(row["DUR성분명"])
-
-    target_code = clean_text(row["병용금기DUR성분코드"])
-    target_label_eng = choose_label(row["병용금기DUR성분영문명"], row["병용금기DUR성분명"])
-    target_label_kor = clean_text(row["병용금기DUR성분명"])
-
-    left = {
-        "code": source_code,
-        "label_eng": source_label_eng,
-        "label_kor": source_label_kor
-    }
-    right = {
-        "code": target_code,
-        "label_eng": target_label_eng,
-        "label_kor": target_label_kor
-    }
-
-    if left["code"] <= right["code"]:
-        return pd.Series({
-            "source_code": left["code"],
-            "source_label_eng": left["label_eng"],
-            "source_label_kor": left["label_kor"],
-            "target_code": right["code"],
-            "target_label_eng": right["label_eng"],
-            "target_label_kor": right["label_kor"],
-        })
-    else:
-        return pd.Series({
-            "source_code": right["code"],
-            "source_label_eng": right["label_eng"],
-            "source_label_kor": right["label_kor"],
-            "target_code": left["code"],
-            "target_label_eng": left["label_eng"],
-            "target_label_kor": left["label_kor"],
-        })
-
-
 def build_edge_table(ac_df):
-    df = ac_df.copy()
-
-    cols = [
-        "DUR성분코드",
-        "DUR성분명영문",
-        "DUR성분명",
-        "병용금기DUR성분코드",
-        "병용금기DUR성분영문명",
-        "병용금기DUR성분명",
-        "금기내용"
-    ]
-    df = df[cols].copy()
-
-    # Keep raw reason untouched; clean only the fields needed for canonical edge building.
-    for col in [
-        "DUR성분코드",
-        "DUR성분명영문",
-        "DUR성분명",
-        "병용금기DUR성분코드",
-        "병용금기DUR성분영문명",
-        "병용금기DUR성분명",
-    ]:
-        df[col] = df[col].apply(clean_text)
-
-    df["reason_raw_item"] = df["금기내용"]
-    df["reason_clean_item"] = df["금기내용"].apply(clean_reason_text)
-
-    df = df[
-        (df["DUR성분코드"] != "-") &
-        (df["병용금기DUR성분코드"] != "-") &
-        (df["DUR성분코드"] != df["병용금기DUR성분코드"])
-    ].copy()
-
-    pair_df = df.apply(make_canonical_pair, axis=1)
-    df = pd.concat([df, pair_df], axis=1)
-
-    edge_df = (
-        df.groupby(
-            [
-                "source_code",
-                "source_label_eng",
-                "source_label_kor",
-                "target_code",
-                "target_label_eng",
-                "target_label_kor",
-            ],
-            as_index=False
-        )
-        .agg(
-            reason_raw=("reason_raw_item", unique_join_raw),
-            reason_clean=("reason_clean_item", unique_join_raw),
-            raw_count=("금기내용", "size")
-        )
-        .sort_values(
-            by=["raw_count", "source_label_eng", "target_label_eng"],
-            ascending=[False, True, True]
-        )
-        .reset_index(drop=True)
-    )
-
-    edge_df["reason_short"] = edge_df["reason_clean"].apply(
-        lambda x: shorten_reason_deterministic(x, max_len=100)
-    )
-    # Backward-compatible alias for existing hover logic.
-    edge_df["reason"] = edge_df["reason_clean"]
-
-    return edge_df
-
-
-# =========================================================
-# Build node table
-# =========================================================
-def build_node_table(edge_df):
-    left_nodes = edge_df[
-        ["source_code", "source_label_eng", "source_label_kor"]
-    ].copy().rename(columns={
-        "source_code": "code",
-        "source_label_eng": "label_eng",
-        "source_label_kor": "label_kor"
-    })
-
-    right_nodes = edge_df[
-        ["target_code", "target_label_eng", "target_label_kor"]
-    ].copy().rename(columns={
-        "target_code": "code",
-        "target_label_eng": "label_eng",
-        "target_label_kor": "label_kor"
-    })
-
-    node_df = pd.concat([left_nodes, right_nodes], ignore_index=True)
-    node_df = node_df.drop_duplicates().reset_index(drop=True)
-
-    all_codes = pd.concat(
-        [edge_df["source_code"], edge_df["target_code"]],
-        ignore_index=True
-    )
-    degree_df = (
-        all_codes.value_counts()
-        .rename_axis("code")
-        .reset_index(name="degree")
-    )
-
-    node_df = node_df.merge(degree_df, on="code", how="left")
-    node_df["degree"] = node_df["degree"].fillna(0).astype(int)
-
-    return node_df.sort_values(
-        ["degree", "label_eng"],
-        ascending=[False, True]
-    ).reset_index(drop=True)
+    return aggregate_edges(ac_df, clean_reason_text, shorten_reason_deterministic)
 
 
 # =========================================================
@@ -637,6 +491,7 @@ def build_graph(edge_df, node_overlay_df):
             raw_count=row["raw_count"]
         )
 
+    validate_graph(G, edge_df, node_overlay_df)
     return G
 
 
@@ -665,43 +520,25 @@ def count_flags(attr):
     return sum(1 for k in flag_keys if attr.get(k, False))
 
 
-def draw_ego_network_plotly_by_name(
+def draw_ego_network_plotly_by_code(
     G,
-    node_overlay_df,
-    drug_name_eng,
+    center_code,
     preg_only=False,
     elderly_only=False,
     age_only=False,
     group_only=False,
     top_n_neighbors=20
 ):
-    sub = node_overlay_df[node_overlay_df["label_eng"] == drug_name_eng].copy()
-
-    if len(sub) == 0:
-        st.warning(f"'{drug_name_eng}' not found.")
+    if center_code not in G:
+        st.warning(f"Ingredient code '{center_code}' not found.")
         return None
 
-    center_code = sub.iloc[0]["code"]
-
-    raw_neighbors = list(G.neighbors(center_code))
-    filtered_neighbors = []
-
-    for neighbor in raw_neighbors:
-        attr = G.nodes[neighbor]
-        if node_passes_filters(
-            attr,
-            preg_only=preg_only,
-            elderly_only=elderly_only,
-            age_only=age_only,
-            group_only=group_only
-        ):
-            filtered_neighbors.append(neighbor)
-
-    filtered_neighbors = sorted(
-        filtered_neighbors,
-        key=lambda n: G.nodes[n].get("degree", 0),
-        reverse=True
-    )[:top_n_neighbors]
+    filtered_neighbors = ordered_neighbors(
+        G, center_code,
+        lambda attr: node_passes_filters(attr, preg_only=preg_only,
+            elderly_only=elderly_only, age_only=age_only, group_only=group_only),
+        top_n_neighbors,
+    )
 
     ego_nodes = [center_code] + filtered_neighbors
     ego_G = G.subgraph(ego_nodes).copy()
@@ -997,8 +834,7 @@ def draw_global_network_plotly(
 # =========================================================
 def get_neighbor_table(
     G,
-    node_overlay_df,
-    drug_name_eng,
+    center_code,
     preg_only=False,
     elderly_only=False,
     age_only=False,
@@ -1006,24 +842,17 @@ def get_neighbor_table(
     top_n_neighbors=20,
     use_llm_reason_short=False
 ):
-    sub = node_overlay_df[node_overlay_df["label_eng"] == drug_name_eng].copy()
-    if len(sub) == 0:
+    if center_code not in G:
         return pd.DataFrame()
 
-    center_code = sub.iloc[0]["code"]
-
     rows = []
-    for neighbor in G.neighbors(center_code):
+    for neighbor in ordered_neighbors(
+        G, center_code,
+        lambda attr: node_passes_filters(attr, preg_only=preg_only,
+            elderly_only=elderly_only, age_only=age_only, group_only=group_only),
+        top_n_neighbors,
+    ):
         attr = G.nodes[neighbor]
-
-        if not node_passes_filters(
-            attr,
-            preg_only=preg_only,
-            elderly_only=elderly_only,
-            age_only=age_only,
-            group_only=group_only
-        ):
-            continue
 
         edge_data = G.get_edge_data(center_code, neighbor)
         reason_raw = edge_data.get("reason_raw", "-")
@@ -1035,6 +864,7 @@ def get_neighbor_table(
         )
 
         rows.append({
+            "Ingredient code": neighbor,
             "Drug (EN)": attr.get("label_eng", neighbor),
             "Drug (KR)": attr.get("label_kor", "-"),
             "Degree": attr.get("degree", 0),
@@ -1050,16 +880,11 @@ def get_neighbor_table(
 
     if len(rows) == 0:
         return pd.DataFrame(columns=[
-            "Drug (EN)", "Drug (KR)", "Degree", "Pregnancy", "Elderly",
+            "Ingredient code", "Drug (EN)", "Drug (KR)", "Degree", "Pregnancy", "Elderly",
             "Age-related", "Group overlap", "Reason", "Source Rows", "_reason_clean", "_reason_raw"
         ])
 
-    neighbor_df = pd.DataFrame(rows).sort_values(
-        ["Degree", "Drug (EN)"],
-        ascending=[False, True]
-    ).reset_index(drop=True)
-
-    return neighbor_df.head(top_n_neighbors)
+    return pd.DataFrame(rows)
 
 
 def get_top_hubs(node_overlay_df, n=20):
@@ -1109,6 +934,8 @@ def load_pipeline(paths, source_fingerprints):
         quarantined.extend(issues)
     ac_df, bc_df, cc_df, fc_df, gc_df, dc_df, ec_df = frames
     edge_df = build_edge_table(ac_df)
+    if int(edge_df["raw_count"].sum()) != len(ac_df):
+        raise ValueError("AC source row conservation failed")
     node_df = build_node_table(edge_df)
     node_overlay_df = add_overlays(
         node_df, bc_df, cc_df, fc_df, gc_df, dc_df, ec_df
@@ -1150,14 +977,15 @@ G = get_graph(edge_df, node_overlay_df)
 
 # Sidebar
 st.sidebar.header("Explore")
-drug_options = sorted(node_overlay_df["label_eng"].dropna().unique().tolist())
-default_drug = "Rifampicin" if "Rifampicin" in drug_options else drug_options[0]
-
-selected_drug = st.sidebar.selectbox(
-    "Drug",
-    drug_options,
-    index=drug_options.index(default_drug)
+choices = drug_choices(node_overlay_df)
+drug_options = list(choices)
+default_drug = next((code for code in drug_options
+                     if choices[code].startswith("Rifampicin [")), drug_options[0])
+selected_drug_code = st.sidebar.selectbox(
+    "Drug", drug_options, index=drug_options.index(default_drug),
+    format_func=choices.__getitem__,
 )
+selected_drug = choices[selected_drug_code]
 
 st.sidebar.markdown("### Filters")
 preg_only = st.sidebar.checkbox("Pregnancy only", value=False)
@@ -1179,13 +1007,11 @@ use_llm_reason_short = st.sidebar.checkbox(
     help="If an API key/backend is available, short reasons can use LLM summarization. Otherwise safe deterministic fallback is used.",
 )
 
-selected_row = node_overlay_df[node_overlay_df["label_eng"] == selected_drug].iloc[0]
-selected_drug_code = selected_row["code"]
+selected_row = node_overlay_df[node_overlay_df["code"] == selected_drug_code].iloc[0]
 
 neighbor_df = get_neighbor_table(
     G,
-    node_overlay_df,
-    selected_drug,
+    selected_drug_code,
     preg_only=preg_only,
     elderly_only=elderly_only,
     age_only=age_only,
@@ -1209,10 +1035,9 @@ with tab1:
     with graph_col:
         render_legend()
 
-        fig = draw_ego_network_plotly_by_name(
+        fig = draw_ego_network_plotly_by_code(
             G,
-            node_overlay_df,
-            selected_drug,
+            selected_drug_code,
             preg_only=preg_only,
             elderly_only=elderly_only,
             age_only=age_only,
@@ -1259,13 +1084,13 @@ with tab1:
         st.dataframe(display_neighbor_df, use_container_width=True, hide_index=True)
 
         with st.expander("Show cleaned contraindication reasons"):
-            clean_reason_df = neighbor_df[["Drug (EN)", "Drug (KR)", "_reason_clean"]].rename(
+            clean_reason_df = neighbor_df[["Ingredient code", "Drug (EN)", "Drug (KR)", "_reason_clean"]].rename(
                 columns={"_reason_clean": "Reason (Clean)"}
             )
             st.dataframe(clean_reason_df, use_container_width=True, hide_index=True)
 
         with st.expander("Show raw contraindication reasons (optional)"):
-            raw_reason_df = neighbor_df[["Drug (EN)", "Drug (KR)", "_reason_raw"]].rename(
+            raw_reason_df = neighbor_df[["Ingredient code", "Drug (EN)", "Drug (KR)", "_reason_raw"]].rename(
                 columns={"_reason_raw": "Reason (Raw)"}
             )
             st.dataframe(raw_reason_df, use_container_width=True, hide_index=True)
