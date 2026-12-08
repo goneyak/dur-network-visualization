@@ -1,5 +1,7 @@
 # Project Completion Summary
 
+> **Historical summary (superseded).** The figures and clinical interpretations below predate the source integrity audit. They are retained only as project history, not as current evidence or clinical validation. Reproduce the revised descriptive results with `python -m src.revalidate_findings` or the new notebook. The app remains an educational explorer, not a production clinical decision-support system.
+
 **Project:** DUR Risk Map — Interactive ingredient-level contraindication network explorer  
 **Date:** 2026-03-25  
 **Status:** ✅ Complete (MVP + Analysis)

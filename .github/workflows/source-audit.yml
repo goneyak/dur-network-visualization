@@ -37,3 +37,10 @@ jobs:
         with:
           name: dur-source-audit
           path: audit.json
+      - name: Rebuild research artifacts from validated sources
+        run: python -m src.revalidate_findings --output-dir analysis_output
+      - name: Upload regenerated research artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dur-revalidated-analysis
+          path: analysis_output/
