@@ -30,10 +30,9 @@ codes, zero self loops, zero label conflicts within a code, and zero ambiguous
 display labels. These counts measure structure, not clinical validity or risk.
 
 The checked-in processed edge and node CSVs contain 844 edges and 386 nodes,
-respectively. Their provenance and generation settings have not yet been
-reconciled with the raw snapshot. Do not publish new graph statistics or
-overwrite these historical artifacts until the runtime loader and graph
-construction are independently validated.
+respectively. Their original processing provenance is incomplete. The validated pipeline now
+regenerates 1,228 edges and 459 nodes, including every historical edge and code.
+See [revalidated results](08_revalidated_results.md); historical artifacts remain unchanged.
 
 The raw IC file identifies its rule type as 첨가제주의 (excipient caution),
 not interaction contraindication.
@@ -58,13 +57,10 @@ multiline records require a different framing contract.
 ## Next steps
 
 1. Obtain or confirm the nine malformed rules with the publisher.
-2. Implemented: strict per-line validation; quarantine only the known malformed
-   row in the byte-identical AC snapshot, fail closed on unexpected errors, and
-   visibly report incomplete data in the app. Verify via PR CI.
-3. Preserve rule identifiers, direction, formulation, status, dates and raw
-   reason text; canonicalize graph identity by codes, not display labels.
-4. Rebuild and compare graph and notebook artifacts; verify edge/node degree
-   invariants and test the application before changing the deployment.
+2. Completed: strict per-line validation and exact-snapshot quarantine of nine
+   malformed AC/CC records; fail closed on unexpected errors and warn in the app.
+3. Completed: preserve original named fields and source provenance; use code-keyed graph identity.
+4. Completed: rebuild research artifacts and compare historical topology; CI verifies invariants and app execution. External deployment remains unverified.
 
 ## Runtime ingestion fix
 
@@ -73,8 +69,7 @@ quarantine details. Source fingerprints are included in cache inputs.
 
 The regression suite covers the real snapshot, all eight source datasets,
 unknown malformed records, source text preservation, and modified snapshot
-rejection. CI also smoke-tests the Streamlit app. Historical graph statistics
-and notebooks remain out of scope until separately reconciled.
+rejection. CI also smoke-tests the Streamlit app. Historical graph statistics were subsequently revalidated; old notebooks are retired and preserved in Git history.
 
 ## Strict-parser verification
 
