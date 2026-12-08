@@ -30,8 +30,16 @@ class LoaderTests(unittest.TestCase):
         self.assertEqual(len(set(frame["DUR성분코드"]) |
                              set(frame["병용금기DUR성분코드"])), 459)
 
+    def test_real_cc_snapshot(self):
+        frame, issues = read_snapshot(RAW / "OpenData_PotOpenDurIngr_CC20260312.csv")
+        self.assertEqual(len(frame), 1399)
+        self.assertEqual({issue["serial"] for issue in issues},
+                         {"2052", "2180", "2999", "2997", "3000", "3001", "3006", "2950"})
+        self.assertEqual(len(issues), 8)
+        self.assertTrue(all(issue["candidate_code"] for issue in issues))
+
     def test_other_real_sources(self):
-        for category, count in {"BC": 227, "CC": 1403, "DC": 651, "EC": 95,
+        for category, count in {"BC": 227, "DC": 651, "EC": 95,
                                 "FC": 107, "GC": 375, "IC": 19}.items():
             with self.subTest(category=category):
                 frame, issues = read_snapshot(
