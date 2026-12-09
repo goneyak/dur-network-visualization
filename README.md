@@ -8,6 +8,22 @@ An interactive, evidence-traceable network explorer for Korean Drug Utilization 
 
 > Research prototype using the 2026-03-12 data snapshot. Not clinical decision support.
 
+## Network at a glance
+
+| Metric | Result |
+| --- | ---: |
+| Accepted source records indexed by the app | 4,595 |
+| Accepted AC records | 1,741 |
+| Ingredient-code nodes | 459 |
+| Unique undirected AC edges | 1,228 |
+| Connected components | 21 |
+| Louvain communities (unweighted, seed 42) | 34 |
+| Automated regression and integration tests | 46 |
+
+Rifampicin has the highest degree (52), followed by Domperidone and SelegilineHydrochloride (51 each). Forty-five AC pairs share a GC class, and 103 graph ingredients have a dose-caution listing. These measures describe the source dataset and network structure, not clinical risk.
+
+Compared with the historical output, the validated graph retains every previous node and edge key, adding 73 nodes and 384 edges. The cause of the entire difference cannot be attributed to parsing errors alone. See the [six revalidated analyses](docs/08_revalidated_results.md) and [audit history](docs/09_audit_summary.md).
+
 ## Problem and approach
 
 DUR rules are distributed across multiple tables. Repeated ingredient pairs, combination ingredients and formulation-specific conditions make it difficult to explore relationships while retaining the original regulatory context.
@@ -51,22 +67,6 @@ flowchart TD
 | Pinned reference environment and automated CI | Validate application behavior and reproduce research outputs |
 
 The core implementation lives in [`src/`](src/), with [`app.py`](app.py) as the Streamlit entry point. See [design decisions](docs/03_design_decisions.md) for modeling details.
-
-## Validated results
-
-| Metric | Result |
-| --- | ---: |
-| Accepted source records indexed by the app | 4,595 |
-| Accepted AC records | 1,741 |
-| Ingredient-code nodes | 459 |
-| Unique undirected AC edges | 1,228 |
-| Connected components | 21 |
-| Louvain communities (unweighted, seed 42) | 34 |
-| Automated regression and integration tests | 46 |
-
-Rifampicin has the highest degree (52), followed by Domperidone and SelegilineHydrochloride (51 each). Forty-five AC pairs share a GC class, and 103 graph ingredients have a dose-caution listing. These measures describe the source dataset and network structure, not clinical risk.
-
-Compared with the historical output, the validated graph retains every previous node and edge key, adding 73 nodes and 384 edges. The cause of the entire difference cannot be attributed to parsing errors alone. See the [six revalidated analyses](docs/08_revalidated_results.md) and [audit history](docs/09_audit_summary.md).
 
 ## Data scope
 
