@@ -1,94 +1,36 @@
-# Data Understanding
+# Data understanding
 
-## Dataset Files
-- AC: co-administration contraindications.
-- BC: age-specific contraindications.
-- CC: pregnancy contraindications.
-- DC: dosage cautions.
-- EC: treatment duration cautions.
-- FC: elderly cautions.
-- GC: therapeutic duplication or overlapping efficacy group cautions.
-- IC: excipient-related cautions.
+## Source snapshot
 
-## Shared Schema Pattern
-The AC, CC, and DC files share a common base structure. Key columns observed in these files include:
+The eight CSV files use the 2026-03-12 snapshot. The structural audit identifies 4,623 nonblank physical records and 4,614 accepted records across all eight files.
 
-- `DUR일련번호`: record identifier.
-- `DUR유형`: DUR rule type.
-- `단일복합구분코드`: whether the ingredient entry is single-ingredient or combination-based.
-- `DUR성분코드`: primary DUR ingredient code.
-- `DUR성분명영문`: primary ingredient name in English.
-- `DUR성분명`: primary ingredient name in Korean.
-- `복합제`: combination ingredient information when relevant.
-- `관계성분`: linked raw ingredient descriptors.
-- `약효분류코드`: drug efficacy classification code.
-- `효능군`: efficacy group.
-- `고시일자`: notice or publication date for the rule.
-- `금기내용`: rule description or reason text.
-- `제형`: dosage form.
-- `연령기준`: age threshold when applicable.
-- `최대투여기간`: maximum administration period when applicable.
-- `1일최대용량`: maximum daily dose when applicable.
-- `등급`: rule grade when the dataset provides one.
-- `상태`: record status.
+| Type | Meaning | Physical records | Valid records | Current role |
+| --- | --- | ---: | ---: | --- |
+| AC | Co-administration contraindication | 1,742 | 1,741 | Graph edges and evidence |
+| BC | Age-specific contraindication | 227 | 227 | Node overlay and evidence |
+| CC | Pregnancy contraindication | 1,407 | 1,399 | Node overlay and evidence |
+| DC | Dose caution | 651 | 651 | Node overlay and evidence |
+| EC | Treatment duration caution | 95 | 95 | Node overlay and evidence |
+| FC | Elderly caution | 107 | 107 | Node overlay and evidence |
+| GC | Therapeutic duplication caution | 375 | 375 | Node overlay, class overlap analysis and evidence |
+| IC | Excipient caution | 19 | 19 | Structural audit only |
 
-Some pair-related columns also appear across files, but they are mainly meaningful for the contraindication dataset:
+Nine known malformed records (one AC and eight CC) are quarantined. The application indexes 4,595 accepted records from seven categories. See the [source integrity audit](07_source_integrity_audit.md).
 
-- `병용금기DUR성분코드`
-- `병용금기DUR성분영문명`
-- `병용금기DUR성분명`
+## Relationship modeling
 
-## AC File Interpretation
-The AC file represents pairwise contraindication relationships. A single row means that the primary ingredient and the paired contraindicated ingredient should not be used together, with `금기내용` describing the reason.
+AC records contain primary and paired DUR codes, ingredient names and rule descriptions. Multiple source records can describe the same pair, including opposite directions and formulation-specific conditions.
 
-From the sample rows:
+The graph canonicalizes the unordered code pair, while the separate evidence index preserves each original record. Combination codes are not decomposed into individual ingredients. Korean and English labels are retained as observed aliases.
 
-- One row links Paroxetine to Selegiline hydrochloride with a serotonin syndrome warning.
-- One row links Atorvastatin to Ketoconazole with a myopathy warning.
-- Combination entries also exist, so edge generation must handle both single and combination products carefully.
+## Listing overlays
 
-Current project interpretation:
+BC, CC, DC, EC, FC and GC records are grouped by primary code and joined to AC nodes. Flags indicate the presence of accepted listings, not an assessment of their applicability. The original fields, including age limits, pregnancy grades, dose or duration text and GC class names, remain available in source evidence.
 
-- AC is the main source for graph edges.
-- The natural first graph model is an ingredient-to-ingredient undirected network.
-- Duplicate pairs such as A-B and B-A should be normalized into a canonical edge representation.
-- `금기내용` should be retained as edge metadata rather than dropped during deduplication.
+IC represents excipient-specific rules and requires a separate model. It is not treated as an ingredient-pair relationship.
 
-## CC File Interpretation
-The CC file represents pregnancy contraindication rules at the ingredient level.
+## Provenance and quality
 
-From the sample rows:
+The loader validates physical records against the source header and retains original named fields, physical line numbers and source Git blob identifiers. Known quarantines apply only to the corresponding unchanged snapshot bytes. The pipeline checks file fingerprints and source-row conservation.
 
-- The rule type is `임부금기`.
-- A `등급` value is present, such as grade 2.
-- `금기내용` contains narrative safety statements rather than pairwise relationship logic.
-
-Current project interpretation:
-
-- CC is better modeled as node-level metadata, not as edges.
-- Pregnancy grade and warning text can be shown as filters, badges, or detail panel attributes.
-
-## DC File Interpretation
-The DC file represents dosage caution rules.
-
-From the sample rows:
-
-- The rule type is `용량주의`.
-- `1일최대용량` is the core field for many rows.
-- `금기내용` may be empty, while the dosage limit still carries the important rule.
-
-Current project interpretation:
-
-- DC is also better modeled as node-level metadata.
-- It may become useful later for detailed ingredient inspection rather than for the first network graph.
-
-## Working Assumptions
-- AC will be the first dataset used to construct the network.
-- BC, CC, DC, EC, and FC are likely better treated as overlays or ingredient attributes.
-- GC may later support therapeutic duplication logic, which could be modeled as another edge type.
-- IC appears more specialized and may be deferred unless excipient-level analysis becomes a project goal.
-
-## Open Questions
-- How often do contraindication pairs appear in both directions, and do their reason texts always match?
-- Should combination products be split into ingredient-level nodes or preserved as distinct entities?
-- Which columns are reliable enough for public-facing labels: Korean names, English names, or both?
+The graph is descriptive rather than a clinical risk model. Source-field definitions and derived columns are in the [data dictionary](02_data_dictionary.md).

@@ -1,4 +1,4 @@
-# Design decisions
+# Engineering design decisions
 
 | Decision | Rationale and boundary |
 | --- | --- |
@@ -9,7 +9,7 @@
 | Six category overlays (BC, CC, DC, EC, FC, GC) | Source listing indicators, not patient-specific contraindication conclusions |
 | Do not decompose combination codes | Product-level and component-level inference require additional authoritative mapping |
 | IC excluded from AC graph | Excipient applicability differs from ingredient-pair semantics |
-| Literal search and previews | No generated interpretation or automated risk score |
+| Literal source search and previews | Preserve source wording; no generated interpretation or automated risk score |
 | Headless pipeline and pinned CI reference environment | Reproducible graph construction, tests and research outputs |
 | Historical processed data unchanged | Compare code sets and retain audit provenance |
 

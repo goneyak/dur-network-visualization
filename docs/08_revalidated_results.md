@@ -1,12 +1,12 @@
-# Revalidated descriptive findings
+# Network analysis and research findings
 
 **Reference:** 2026-03-12 source snapshot; [CI run 48041646042](https://github.com/goneyak/dur-network-visualization/actions/runs/48041646042). The pinned reference runtime and independent rebuild checks were subsequently verified in [run 48043263702](https://github.com/goneyak/dur-network-visualization/actions/runs/48043263702).
 
 ## Scope and methods
 
-Use the production ingestion pipeline, not the historical processed CSVs. Of 4,623 physical records across eight files, 4,614 pass structural parsing. Nine malformed records are quarantined. IC contributes 19 valid but excluded records; the app indexes 4,595 accepted records. The AC graph uses 1,741 records, canonicalized to 1,228 unordered code pairs and 459 nodes. Degree sum is 2,456. All original AC direction and rule conditions remain in the separate evidence index.
+The analysis uses the same strict ingestion and graph pipeline as the application, rather than historical processed CSVs. Of 4,623 physical records across eight files, 4,614 pass structural parsing. Nine malformed records are quarantined. IC contributes 19 valid but excluded records; the app indexes 4,595 accepted records. The AC graph uses 1,741 records, canonicalized to 1,228 unordered code pairs and 459 nodes. Degree sum is 2,456. All original AC direction and rule conditions remain in the separate evidence index.
 
-## Six findings
+## Six descriptive analyses
 
 | Analysis | Revalidated result | Interpretation boundary |
 | --- | --- | --- |
@@ -31,4 +31,4 @@ From the repository root, in the pinned reference environment:
 python -m src.revalidate_findings --output-dir analysis_output
 ```
 
-The command regenerates edges, nodes, centrality, communities, GC/AC matches, evidence and report.json. The original processed CSVs remain unchanged. CI artifacts include runtime versions, Git revision and SHA-256 checksums. The new notebook uses the same module. No claim of clinical validity, current regulatory completeness or external deployment verification is made.
+The command regenerates edges, nodes, centrality, communities, GC/AC matches, evidence and report.json. The original processed CSVs remain unchanged. CI artifacts include runtime versions, Git revision and SHA-256 checksums. The [analysis notebook](../notebooks/03_revalidated_findings.ipynb) uses the same module. These results describe the fixed source snapshot and do not establish clinical validity or current regulatory completeness.

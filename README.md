@@ -2,47 +2,48 @@
 
 [![CI](https://github.com/goneyak/dur-network-visualization/actions/workflows/source-audit.yml/badge.svg?branch=main)](https://github.com/goneyak/dur-network-visualization/actions/workflows/source-audit.yml)
 
-An interactive, evidence-traceable network explorer for Korean Drug Utilization Review (DUR) rules, built with Python, pandas, NetworkX, Plotly and Streamlit.
+An interactive network explorer for Korean Drug Utilization Review (DUR) rules, combining regulatory data engineering, graph analysis and record-level evidence retrieval.
 
-[Hosted demo](https://dur-network-visualization-uwk4hnvx6ejtpdatrthux7.streamlit.app) · [Research findings](docs/08_revalidated_results.md) · [Data audit](docs/07_source_integrity_audit.md)
+[Hosted demo](https://dur-network-visualization-uwk4hnvx6ejtpdatrthux7.streamlit.app) · [Research findings](docs/08_revalidated_results.md) · [Data model](docs/02_data_dictionary.md)
 
-> Research prototype using the 2026-03-12 data snapshot. Not clinical decision support.
+> Research prototype based on the 2026-03-12 snapshot. Nine malformed records are excluded. Network relationships and source listings are not patient-specific clinical recommendations.
+
+## Motivation
+
+DUR information spans multiple regulatory tables. Repeated ingredient pairs, combination codes and formulation-specific conditions make it difficult to explore relationships while preserving original rule context.
+
+DUR Risk Map converts co-administration contraindication (AC) records into a code-keyed graph, adds six categories of rule listings and provides direct access to individual source records.
 
 ## Network at a glance
 
 | Metric | Result |
 | --- | ---: |
-| Accepted source records indexed by the app | 4,595 |
+| Searchable source records | 4,595 |
 | Accepted AC records | 1,741 |
 | Ingredient-code nodes | 459 |
 | Unique undirected AC edges | 1,228 |
 | Connected components | 21 |
-| Louvain communities (unweighted, seed 42) | 34 |
+| Louvain communities | 34 |
 | Automated regression and integration tests | 46 |
 
-Rifampicin has the highest degree (52), followed by Domperidone and SelegilineHydrochloride (51 each). Forty-five AC pairs share a GC class, and 103 graph ingredients have a dose-caution listing. These measures describe the source dataset and network structure, not clinical risk.
+The rebuilt network contains all 386 historical node codes and 844 historical edge keys, plus 73 nodes and 384 edges. The [research results](docs/08_revalidated_results.md) document this topology comparison and its interpretation.
 
-Compared with the historical output, the validated graph retains every previous node and edge key, adding 73 nodes and 384 edges. The cause of the entire difference cannot be attributed to parsing errors alone. See the [six revalidated analyses](docs/08_revalidated_results.md) and [audit history](docs/09_audit_summary.md).
+## Interactive features
 
-## Problem and approach
+| View | Capability |
+| --- | --- |
+| Ego Network | Explore direct neighbors of a selected ingredient |
+| Global Network | Explore the network with degree and category filters |
+| Compare ingredients | Inspect pair-specific AC records and separate ingredient listings |
+| Search source reasons | Search original rule text across seven loaded categories |
 
-DUR rules are distributed across multiple tables. Repeated ingredient pairs, combination ingredients and formulation-specific conditions make it difficult to explore relationships while retaining the original regulatory context.
+Ingredient lookup supports Korean and English names, aliases and DUR codes. Evidence tables and CSV exports preserve rule identifiers, original fields, file names, physical line numbers and source Git blob identifiers.
 
-DUR Risk Map addresses this by building an undirected, ingredient-code-keyed graph from co-administration contraindication (AC) records, enriching nodes with six additional DUR categories and retaining a separate index of individual source rules.
+![Ego-network interface in the original prototype](docs/screenshots/01_home_rifampicin.png)
 
-## Features
+*Original prototype screenshot. The current repository implements the four views above; the hosted deployment revision has not been verified.*
 
-- Explore ingredient-level and global networks with interactive filters.
-- Search by Korean or English ingredient name, recorded alias or DUR code.
-- Compare two graph ingredients and inspect the original AC records and their separate overlay listings.
-- Search original rule text across the seven included DUR categories.
-- Export source evidence with record identifiers, original fields and file-level provenance.
-
-![Historical ego-network prototype](docs/screenshots/01_home_rifampicin.png)
-
-*Earlier prototype screenshot; the current four-tab interface and counts are not shown here. The hosted deployment revision has not been independently verified.*
-
-## Architecture
+## Engineering design
 
 ```mermaid
 flowchart TD
@@ -58,23 +59,27 @@ flowchart TD
     D --> G
 ```
 
-| Engineering decision | Purpose |
+| Design | Purpose |
 | --- | --- |
-| Strict record parsing and exact-snapshot quarantine | Prevent silent record loss; reject unexpected structural errors |
-| Code-keyed graph identity and invariants | Preserve unique nodes, unordered edges and source-row counts |
-| Separate evidence index | Retain original direction, conditions, rule identifiers and provenance |
-| Shared headless pipeline | Keep graph analysis and application data consistent |
-| Pinned reference environment and automated CI | Validate application behavior and reproduce research outputs |
+| Strict snapshot ingestion | Quarantine exact known malformed records and stop on unexpected structural errors |
+| Canonical graph identity | Deduplicate unordered code pairs while retaining source-row counts and aliases |
+| Separate evidence index | Preserve rule direction, conditions and original source provenance |
+| Shared headless pipeline | Use the same data processing logic in the app and research analysis |
+| Reproducible reference environment | Verify invariants, application execution and regenerated analysis outputs |
 
-The core implementation lives in [`src/`](src/), with [`app.py`](app.py) as the Streamlit entry point. See [design decisions](docs/03_design_decisions.md) for modeling details.
+**Stack:** Python · pandas · NetworkX · Plotly · Streamlit · GitHub Actions
 
-## Data scope
+## Network analysis
 
-The graph uses AC (co-administration contraindications). Node overlays use BC (age), CC (pregnancy), DC (dose), EC (duration), FC (elderly) and GC (therapeutic duplication). IC (excipient caution) is excluded because its applicability requires separate modeling.
+The six descriptive analyses cover source-row frequency, degree and betweenness centrality, population listings, community detection, therapeutic-class overlap and dose-caution listings.
 
-Of 4,623 physical records across the eight bundled CSV files, 4,614 are structurally valid. Nine malformed records (one AC, eight CC) are quarantined; 19 valid IC records remain outside the application. Details: [source audit](docs/07_source_integrity_audit.md) and [data dictionary](docs/02_data_dictionary.md).
+- Rifampicin has the highest degree (52); Domperidone and SelegilineHydrochloride have degree 51.
+- The unweighted Louvain partition (seed 42) contains 34 communities.
+- 45 AC pairs share a GC class, and 103 graph nodes have a dose-caution listing.
 
-## Run locally
+These describe the topology and contents of the source snapshot, not clinical severity or safety. See the [full findings and methods](docs/08_revalidated_results.md).
+
+## Local development
 
 Reference environment: CPython 3.12.16 on Linux.
 
@@ -89,7 +94,7 @@ python -m streamlit run app.py
 
 Other operating systems may require adapted dependency constraints.
 
-## Reproduce the analysis
+## Reproducibility
 
 ```bash
 python -m unittest discover -s tests -v
@@ -97,12 +102,22 @@ python src/audit_source.py --report-only --legacy-probe
 python -m src.revalidate_findings --output-dir analysis_output
 ```
 
-The research command generates six CSV tables and a JSON report. The [analysis notebook](notebooks/03_revalidated_findings.ipynb) uses the same pipeline. CI checks dependencies, compilation, regression tests, application interactions and identical research outputs under two Python hash seeds. Published artifacts include runtime versions, Git revision and SHA-256 checksums. The environment is version-constrained, not a portable hash-verified lock.
+The research command generates six CSV tables and a JSON report. The [analysis notebook](notebooks/03_revalidated_findings.ipynb) uses the same pipeline. CI checks dependencies, compilation, 46 tests, Streamlit interactions and identical analysis outputs under two Python hash seeds. Artifacts include runtime versions, Git revision and SHA-256 checksums.
 
-## Limitations
+## Data scope and documentation
 
-- A missing edge or listing does not establish medication safety. The graph does not evaluate patient-specific applicability, dose, route, formulation or timing; no clinical validation or risk-scoring claim is made.
-- The data are a fixed snapshot. Nine source records remain unresolved and IC is not integrated. The report-only audit is diagnostic, not a certification of source completeness.
-- External deployment revision, publisher provenance and redistribution terms remain unverified. No license is inferred from repository visibility.
+The application loads AC (co-administration contraindications) and six overlays: BC (age), CC (pregnancy), DC (dose), EC (duration), FC (elderly) and GC (therapeutic duplication). IC (excipient caution) is audited separately and is not integrated.
 
-[Engineering audit](docs/09_audit_summary.md) · [Historical artifacts](data/processed/README.md) · [CI workflow](.github/workflows/source-audit.yml)
+The eight source files contain 4,623 physical records; nine malformed AC/CC records are quarantined and 19 valid IC records are outside the app. A missing relationship or listing does not imply medication safety. Source publisher attribution and redistribution terms remain unverified; see [source integrity](docs/07_source_integrity_audit.md).
+
+| Document | Contents |
+| --- | --- |
+| [Project scope](docs/00_project_brief.md) | Goals and implemented features |
+| [Data understanding](docs/01_data_understanding.md) | Source categories and modeling |
+| [Data dictionary](docs/02_data_dictionary.md) | Source fields and derived structures |
+| [Design decisions](docs/03_design_decisions.md) | Engineering rationale |
+| [Project summary](docs/06_project_complete.md) | Current deliverables |
+| [Source integrity](docs/07_source_integrity_audit.md) | Structural defects and data-use scope |
+| [Research results](docs/08_revalidated_results.md) | Methods and six findings |
+| [Engineering history](docs/09_audit_summary.md) | Verification and development history |
+| [Historical tables](data/processed/README.md) | Comparison artifacts |

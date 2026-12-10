@@ -1,6 +1,6 @@
-# Engineering audit and change log
+# Engineering history and verification
 
-The audit improves correctness and traceability of the existing research prototype, not its clinical validation.
+The engineering work improved structural correctness, evidence traceability and reproducibility of the original network explorer.
 
 | PR | Scope | Verified result |
 | --- | --- | --- |
@@ -11,9 +11,9 @@ The audit improves correctness and traceability of the existing research prototy
 | [5](https://github.com/goneyak/dur-network-visualization/pull/5) | Research revalidation | Six analyses rebuilt; historical topology compared by codes |
 | [6](https://github.com/goneyak/dur-network-visualization/pull/6) | Search and comparison | Four-tab app, source-level lookup and exports |
 | [7](https://github.com/goneyak/dur-network-visualization/pull/7) | Reproducibility | Pinned reference environment, independent identical analysis outputs |
-| Final audit | Documentation and retired code | Current README, results, legacy artifact guards; CI required |
+| Final audit | Documentation and retired code | Results, legacy artifact guards and automated checks |
 
-## Remaining scope
+## Verification boundaries and future work
 
 - Nine malformed rules require authoritative source confirmation.
 - IC is structurally audited, but not integrated with AC graph semantics.
@@ -23,4 +23,4 @@ The audit improves correctness and traceability of the existing research prototy
 
 ## Historical artifacts
 
-The original project is recoverable from the [pre-audit revision](https://github.com/goneyak/dur-network-visualization/tree/4aca479ab9100fff457da93b4ba472b34f2121f0). Original notebooks and one-off analysis mutators are preserved in Git history, retired from execution in the current tree, and replaced by `src.revalidate_findings`. Historical processed tables remain for topology comparison only.
+The original project is recoverable from the [pre-audit revision](https://github.com/goneyak/dur-network-visualization/tree/4aca479ab9100fff457da93b4ba472b34f2121f0). Original notebooks and one-off analysis mutators are preserved in Git history; the current versions are non-executable retirement notices or retired entry points. The active analysis is `src.revalidate_findings`. Historical processed tables remain for topology comparison only.
