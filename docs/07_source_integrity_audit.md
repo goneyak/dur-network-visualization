@@ -1,7 +1,6 @@
 # Source integrity audit — 2026-03-12 snapshot
 
-Status: diagnostic baseline and runtime ingestion fix, not clinical validation.
-The original CSVs and historical processed artifacts remain unchanged.
+The structural audit documents source quality, exact-snapshot quarantine and ingestion behavior. Original CSVs and historical processed tables remain unchanged.
 
 ## Findings
 
@@ -54,23 +53,23 @@ certify source quality. The audit deliberately checks physical lines rather
 than trying to recover quoted multiline fields. Future snapshots supporting
 multiline records require a different framing contract.
 
-## Next steps
+## Source follow-up
 
-1. Obtain or confirm the nine malformed rules with the publisher.
-2. Completed: strict per-line validation and exact-snapshot quarantine of nine
-   malformed AC/CC records; fail closed on unexpected errors and warn in the app.
-3. Completed: preserve original named fields and source provenance; use code-keyed graph identity.
-4. Completed: rebuild research artifacts and compare historical topology; CI verifies invariants and app execution. External deployment remains unverified.
+Confirm the nine malformed records with an authoritative source before replacing or correcting them. The current loader quarantines these exact records and preserves the accepted source fields and provenance. See [engineering history](09_audit_summary.md) for the implementation milestones.
 
-## Runtime ingestion fix
+## Runtime ingestion
 
 `src/dur_loader.py` validates each physical line independently. Permitted quarantines are the nine known malformed records, restricted to the exact AC and CC Git blobs in the loader allowlist. All other structural errors stop the app. The graph consumes 1,741 valid AC records; the missing AC record and eight CC records are not imputed. The CC overlay is incomplete, and no absence of a flag should be taken as a clinical safety finding. The application shows a persistent incomplete-data warning and
 quarantine details. Source fingerprints are included in cache inputs.
 
 The regression suite covers the real snapshot, all eight source datasets,
 unknown malformed records, source text preservation, and modified snapshot
-rejection. CI also smoke-tests the Streamlit app. Historical graph statistics were subsequently revalidated; old notebooks are retired and preserved in Git history.
+rejection. CI also smoke-tests the Streamlit app. The revised graph statistics are in [research results](08_revalidated_results.md). Original notebooks are retained in Git history; current legacy notebook files are non-executable retirement notices.
 
 ## Strict-parser verification
 
 The initial independent scanner undercounted CC errors. CI run 48038263501 confirmed 4,623 physical records, 4,614 structurally valid records and nine invalid records. The existing pandas 2.3.3 loader returned 1,254 AC rows and 1,395 CC rows. Its actual AC count was therefore 487 fewer than strict valid rows, not the earlier illustrative 426-row whole-stream parse. The counts alone do not certify correctness of the legacy records.
+
+## Source attribution and distribution
+
+The bundled CSVs are identified by their filenames, snapshot date and file fingerprints. Authoritative publisher provenance and redistribution terms have not been independently verified. Public repository visibility does not establish a license. Confirm applicable source-use terms before redistributing source records or derived tables. The audit checks structure and reproducibility, not clinical validity or regulatory completeness.

@@ -1,28 +1,21 @@
-# DUR Risk Map
+# Project scope
 
-## One-Sentence Definition
-This project turns public Korean DUR data into an interactive ingredient-level risk network for exploring known contraindication rules.
+DUR Risk Map is a research-oriented explorer of ingredient-code relationships and original Korean Drug Utilization Review records.
 
-## Project Goal
-The main goal is to make drug risk rules easier to inspect by showing how drugs are connected through co-administration contraindications and related DUR warning categories.
+## Objective
 
-## What this project does
-- Visualizes contraindicated drug pairs as a network.
-- Adds supporting rule layers such as pregnancy contraindications, elderly cautions, and age-specific restrictions.
-- Helps users inspect cumulative known risk signals in polypharmacy scenarios.
+Make co-administration contraindication relationships and associated DUR listings easier to inspect while preserving the regulatory source context.
 
-## What this project does not do
-- It does not predict new adverse events.
-- It does not replace clinical judgment or prescribing systems.
-- It does not claim patient-specific medical safety recommendations.
+## Current implementation
 
-## MVP Scope
-- Build a contraindication graph from the AC file.
-- Support ingredient search and selection.
-- Show directly connected contraindicated ingredients.
-- Display the reason text attached to each contraindication edge.
+- An undirected AC graph with one node per DUR code and one edge per unordered code pair.
+- Six node-level listing overlays: BC, CC, DC, EC, FC and GC.
+- Four views: Ego Network, Global Network, Compare ingredients and Search source reasons.
+- Bilingual ingredient lookup, original source-record tables and CSV evidence exports.
+- A shared ingestion and graph pipeline, automated checks and reproducible descriptive network analysis.
 
-## Out of Scope for the First Version
-- Full patient-level decision support.
-- Automated risk scoring validated for clinical use.
-- Complete coverage of every DUR rule type in the interface.
+## Boundaries
+
+Graph edges and flags represent recorded listings in the 2026-03-12 snapshot. They do not determine individual patient applicability or predict adverse events. Combination codes remain distinct, IC is not integrated, and nine malformed records are excluded.
+
+See the [project summary](06_project_complete.md), [design decisions](03_design_decisions.md) and [research results](08_revalidated_results.md).
