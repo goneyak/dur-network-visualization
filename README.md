@@ -24,7 +24,7 @@ DUR Risk Map converts co-administration contraindication (AC) records into a cod
 | Unique undirected AC edges | 1,228 |
 | Connected components | 21 |
 | Louvain communities | 34 |
-| Automated regression and integration tests | 46 |
+| Automated regression and integration tests | 44 |
 
 The rebuilt network contains all 386 historical node codes and 844 historical edge keys, plus 73 nodes and 384 edges. The [research results](docs/08_revalidated_results.md) document this topology comparison and its interpretation.
 
@@ -102,7 +102,7 @@ python src/audit_source.py --report-only --legacy-probe
 python -m src.revalidate_findings --output-dir analysis_output
 ```
 
-The research command generates six CSV tables and a JSON report. The [analysis notebook](notebooks/03_revalidated_findings.ipynb) uses the same pipeline. CI checks dependencies, compilation, 46 tests, Streamlit interactions and identical analysis outputs under two Python hash seeds. Artifacts include runtime versions, Git revision and SHA-256 checksums.
+The research command generates six CSV tables and a JSON report. The [analysis notebook](notebooks/03_revalidated_findings.ipynb) uses the same pipeline. CI checks dependencies, compilation, 44 tests, Streamlit interactions and identical analysis outputs under two Python hash seeds. Artifacts include runtime versions, Git revision and SHA-256 checksums.
 
 ## Data scope and documentation
 

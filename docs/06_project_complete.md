@@ -10,7 +10,7 @@ The current DUR Risk Map brings together interactive rule exploration, data inte
 | Data pipeline | [pipeline.py](../src/pipeline.py), strict source ingestion, code-keyed graph and six overlays |
 | Evidence | [evidence.py](../src/evidence.py), source-record lookup and provenance |
 | Research | [revalidate_findings.py](../src/revalidate_findings.py) and [analysis notebook](../notebooks/03_revalidated_findings.ipynb) |
-| Verification | [CI workflow](../.github/workflows/source-audit.yml), 46 regression/integration tests, application smoke test and repeatable analysis outputs |
+| Verification | [CI workflow](../.github/workflows/source-audit.yml), 44 regression/integration tests, application smoke test and repeatable analysis outputs |
 
 ## Results at a glance
 

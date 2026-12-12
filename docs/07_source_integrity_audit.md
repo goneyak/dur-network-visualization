@@ -64,7 +64,7 @@ quarantine details. Source fingerprints are included in cache inputs.
 
 The regression suite covers the real snapshot, all eight source datasets,
 unknown malformed records, source text preservation, and modified snapshot
-rejection. CI also smoke-tests the Streamlit app. The revised graph statistics are in [research results](08_revalidated_results.md). Original notebooks are retained in Git history; current legacy notebook files are non-executable retirement notices.
+rejection. CI also smoke-tests the Streamlit app. The revised graph statistics are in [research results](08_revalidated_results.md). Original notebooks are retained in Git history.
 
 ## Strict-parser verification
 

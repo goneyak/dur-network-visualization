@@ -22,4 +22,4 @@ The engineering work improved structural correctness, evidence traceability and 
 
 ## Historical artifacts
 
-The original project is recoverable from the [first-release revision](https://github.com/goneyak/dur-network-visualization/tree/4aca479ab9100fff457da93b4ba472b34f2121f0). Original notebooks and one-off analysis mutators are preserved in Git history; the current versions are non-executable retirement notices or retired entry points. The active analysis is `src.revalidate_findings`. Historical processed tables remain for topology comparison only.
+The original project is recoverable from the [first-release revision](https://github.com/goneyak/dur-network-visualization/tree/4aca479ab9100fff457da93b4ba472b34f2121f0). Original notebooks and one-off analysis scripts are preserved in Git history. The active analysis is `src.revalidate_findings`. Historical processed tables remain for topology comparison only.
