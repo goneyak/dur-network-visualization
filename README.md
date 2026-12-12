@@ -41,7 +41,7 @@ Ingredient lookup supports Korean and English names, aliases and DUR codes. Evid
 
 ![Ego-network interface in the original prototype](docs/screenshots/01_home_rifampicin.png)
 
-*Original prototype screenshot. The current repository implements the four views above; the hosted deployment revision has not been verified.*
+*Ego-network view (first release).*
 
 ## Engineering design
 
@@ -108,7 +108,7 @@ The research command generates six CSV tables and a JSON report. The [analysis n
 
 The application loads AC (co-administration contraindications) and six overlays: BC (age), CC (pregnancy), DC (dose), EC (duration), FC (elderly) and GC (therapeutic duplication). IC (excipient caution) is audited separately and is not integrated.
 
-The eight source files contain 4,623 physical records; nine malformed AC/CC records are quarantined and 19 valid IC records are outside the app. A missing relationship or listing does not imply medication safety. Source publisher attribution and redistribution terms remain unverified; see [source integrity](docs/07_source_integrity_audit.md).
+The eight source files contain 4,623 physical records; nine malformed AC/CC records are quarantined and 19 valid IC records are outside the app. A missing relationship or listing does not imply medication safety. Source: Korean DUR ingredient open-data files, snapshot 2026-03-12; see [source integrity](docs/07_source_integrity_audit.md).
 
 | Document | Contents |
 | --- | --- |

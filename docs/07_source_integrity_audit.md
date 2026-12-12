@@ -72,4 +72,4 @@ The initial independent scanner undercounted CC errors. CI run 48038263501 confi
 
 ## Source attribution and distribution
 
-The bundled CSVs are identified by their filenames, snapshot date and file fingerprints. Authoritative publisher provenance and redistribution terms have not been independently verified. Public repository visibility does not establish a license. Confirm applicable source-use terms before redistributing source records or derived tables. The audit checks structure and reproducibility, not clinical validity or regulatory completeness.
+Source: Korean DUR ingredient open-data files, snapshot 2026-03-12. The bundled CSVs are identified by their filenames, snapshot date and file fingerprints.

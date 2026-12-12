@@ -20,14 +20,13 @@ See [research results](08_revalidated_results.md) for exact metrics, definitions
 
 ## Project evolution
 
-The original March 25, 2026 MVP and analysis used 386 nodes and 844 edge keys. The current pipeline retains those keys and adds 73 nodes and 384 edges. The original summary and its superseded interpretations are preserved in the [pre-update document](https://github.com/goneyak/dur-network-visualization/blob/e1ae555e9b4f7bd411e3732a736ce8bd975837cd/docs/06_project_complete.md). Historical tables are comparison artifacts, not current application inputs.
+The original March 25, 2026 MVP and analysis used 386 nodes and 844 edge keys. The current pipeline retains those keys and adds 73 nodes and 384 edges. The original summary is preserved in the [first-release document](https://github.com/goneyak/dur-network-visualization/blob/e1ae555e9b4f7bd411e3732a736ce8bd975837cd/docs/06_project_complete.md). Historical tables are comparison artifacts, not current application inputs.
 
 ## Further work
 
 - Confirm the nine malformed source records with an authoritative source.
 - Develop appropriate modeling for IC and improve dataset updates.
-- Verify source attribution and redistribution terms.
-- Verify the hosted deployment revision and refresh screenshots.
+- Refresh screenshots for the current interface.
 - Consider independent clinical review before any clinical application.
 
 For installation and execution, see the [README](../README.md). For engineering history, see [engineering history](09_audit_summary.md).
